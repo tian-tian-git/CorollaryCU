@@ -1,0 +1,7 @@
+{
+  "original_preregistration_sha256": "3d8015be5bfb4e6ab807d9e76a882b247dc299d440d4a253f5f749821f08e84a",
+  "previous_preregistration_sha256": "bba5ea4a39a5b93b24a1b43c7f301275b1b9b384193dc5bb086fbf09f53b0a40",
+  "current_preregistration_sha256": "819962933f4ef6ec5248337a1fe1b6af4cb9c94d5e78010a062c2e5c59d33969",
+  "note": "Original frozen preregistration fields unchanged; all changes appended as amendments AM-01..AM-10 in preregistration.json. prereg_sha256.txt stores original= and current= hashes.",
+  "latest_amendment_id": "AM-2026-12-28-11"
+}

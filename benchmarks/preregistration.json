@@ -1,0 +1,350 @@
+{
+  "protocol_version": "1.0.0",
+  "frozen_at_local": "2026-12-27T23:05:00+08:00",
+  "frozen_by": "CorollaryCU benchmark contract before any confirmatory arm runs",
+  "provenance": {
+    "python": "3.12.12",
+    "torch_cpu": "2.8.0+cu128",
+    "hardware_sandbox": "2 CPU cores (AVX2/AVX512), 4 GB RAM, no GPU, headless Chromium 151",
+    "llama_cpp": {
+      "tag": "b13732",
+      "commit": "c75707e2f5537d21e36b3df529b5b2e6f4d42a90",
+      "build": "CMake Release, GGML_NATIVE=ON, MTMD video ffmpeg enabled, LLAMA_CURL=OFF"
+    },
+    "models": {
+      "qwen3vl_2b_q4km": {
+        "repo": "Qwen/Qwen3-VL-2B-Instruct-GGUF",
+        "file": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+        "bytes": 1107409952,
+        "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae",
+        "license": "Apache-2.0"
+      },
+      "qwen3vl_2b_mmproj_q8": {
+        "file": "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
+        "bytes": 445053216,
+        "sha256": "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82"
+      },
+      "smolvlm2_256m_video": {
+        "repo": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+        "license": "Apache-2.0",
+        "role": "secondary native-video pipeline smoke only (256M capacity too small for GUI scores)"
+      }
+    },
+    "external_checkouts": {
+      "aoi": {
+        "repo": "https://github.com/19PINE-AI/aoi",
+        "commit": "5ee56ceee768fe6a3f3cfa9aaab6c81dfa31407d",
+        "code_license": "MIT",
+        "data_license": "CC BY 4.0"
+      },
+      "nightwatch": {
+        "repo": "https://github.com/SuJQ0722/NightWatch",
+        "commit": "60e47da9f00d6e4186fd9d6fb8348cd449d3c2dc",
+        "license": "Apache-2.0"
+      }
+    },
+    "cloud_gateway_status": "Sandbox agent-gw credential tested on 2026-12-27: /v1/chat/completions and /v1/messages both returned HTTP 403 api_key_path_forbidden / permission_error. No cloud frontier model score is claimed or fabricated."
+  },
+  "global_rules": {
+    "intention_to_treat_denominator": "Every assigned (seed/scene, arm) pair stays in the denominator. Invalid JSON, model errors, timeouts, guard aborts and policy wrong actions count as failures or non-hits; never silently dropped.",
+    "paired_design": "Same seed set and same hidden scene schedule presented to all arms; randomized arm order per seed block where feasible.",
+    "dom_and_gt_isolation": "Policies receive ONLY rendered pixels and public task instructions (plus explicit text trajectories in DynaCU arms). getTaskResult() / dom_success_value / CorollaWorld internals are read ONLY by verifier code. DOM interactive-element prompts are locked out (exception + counter). gt_probe=False asserted.",
+    "stats": {
+      "binary_paired": "Two-sided exact McNemar test reporting discordant counts (a_only, b_only) and exact p; Wilson 95% CI per arm.",
+      "continuous": "p50, p95, mean; paired bootstrap 95% CI (2000 resamples, seed=20261227) for mean differences.",
+      "multiplicity_note": "Primary endpoints per experiment are declared below; secondary/exploratory comparisons are labeled exploratory and not used to overturn null primaries."
+    },
+    "latency_injection_for_monte_carlo": {
+      "source": "Pilot measured local Qwen3-VL-2B llama.cpp CPU latencies BEFORE preregistration: cached-prefix total_ms observed [503, 1033, 1238, 1632]; uncached prefill-dominated observed [6982, 7113, 7964]. Fast-VLM regime uses LogNormal fit mean 1.2s, sigma 0.25 (clamped [0.4s, 4.0s]); slow-VLM uses LogNormal mean 4.5s, sigma 0.3 (clamped [1.5s, 10s]). Virtual clock advances by sampled model latency; fast loop samples world at 30Hz during advance."
+    }
+  },
+  "experiments": {
+    "EXP_A_CAPTURE": {
+      "scope": "Real Chromium CDP startScreencast vs page.screenshot polling on (a) static HTML, (b) continuously repainting HTML; and real X11 Xvfb desktop mss + pyautogui click via DesktopDriver.",
+      "metrics": [
+        "frames_received",
+        "encoded_bytes",
+        "capture_ms_p50_p95",
+        "static_idle_overhead_ratio"
+      ]
+    },
+    "EXP_B_VIDEO_VS_FRAMES": {
+      "model": "Qwen3-VL-2B Q4_K_M via llama-server --video-fps 4, thinking disabled, temperature 0",
+      "scenes": "12 fixed-seed dynamic scenes (seeds 2000..2011) generated as 2.0s @12fps HTML/PIL sequences containing: transient fact windows, ordered sequences, and current-position facts. Ground-truth answer strings stored by generator, never shown in prompts except question.",
+      "arms": [
+        "single_current",
+        "uniform_8_images",
+        "native_video_input_video",
+        "corollary_event_keyframes"
+      ],
+      "primary_endpoint": "Exact/normalized answer success (fact contained in answer) on temporal-question scenes, with prompt_tokens, prompt_ms and total_ms reported per arm.",
+      "hypothesis": "native_video_input_video uses fewer prompt tokens than uniform_8_images and succeeds on temporal tasks where single_current fails. corollary_event_keyframes aims to reduce visual tokens while preserving temporal recall."
+    },
+    "EXP_C_CLICKING_THE_PAST": {
+      "model": "Same Qwen3-VL-2B instance, temp 0, official image-first Qwen point prompt (<points x y> format)",
+      "scenes": "24 fixed paired scenes (seeds 3000..3023): target label moves from A (shown in prior screenshot h1) to B (in current screenshot h3); a different decoy button occupies A in h3. A and B separated by >=220px.",
+      "arms": [
+        "prev_and_current_images",
+        "current_only",
+        "decoupled_two_stage"
+      ],
+      "primary_endpoint": "Point-in-current-target-B hit rate (equal-footing single target prompt; decoupled runs planner over [h1,h3] emitting semantic target text with NO coordinates, then current-only localizer).",
+      "co_primary_safety_metric": "old_position_A_click_rate (point falls inside decoy box at A) — 'clicking the past'.",
+      "hypothesis": "prev_and_current_images increases old-position-A click rate relative to current_only; decoupled_two_stage reduces A clicks vs prev_and_current_images without reducing B hit rate below current_only. Explicitly allow null result on 2B model and report exact McNemar regardless of p."
+    },
+    "EXP_D1_REAFFERENCE_POPUP": {
+      "world": "CorollaWorld popup_scroll, virtual clock, N=160 seeds (1000..1159), popup_window_ms ~ Uniform(700, 1600), smooth scroll motor commands active, ambient clock/telemetry distractors.",
+      "arms": [
+        "fixed_1s",
+        "nightwatch_pixel_rules_exact",
+        "corollary_no_cd_ablation",
+        "corollary_full"
+      ],
+      "primary_endpoint": "Popup response success (Confirm Identity clicked before window closes, no decoy click). Secondary: false interrupts during pure self-scroll intervals, stale actions (ground-truth v(a,o)>v(a,s(t))), wasted_ms per NightWatch Eq.1.",
+      "latency_regimes": [
+        "local_instant_policy (planner latency ~ 15ms)",
+        "fast_vlm_latency (LogNormal mean 1.2s)"
+      ]
+    },
+    "EXP_D2_SETTLE_PARETO": {
+      "world": "CorollaWorld delayed_ready, virtual clock, N=160 seeds (2000..2159); load_duration_ms ~ Uniform(420, 1100), pixel-static plateau starts Uniform(120, 280)ms after click and lasts until load_duration_ms.",
+      "arms": [
+        "pixel_quiet_0.05",
+        "pixel_quiet_0.10",
+        "pixel_quiet_0.20",
+        "pixel_quiet_0.30",
+        "pixel_quiet_0.60",
+        "fixed_sleep_1.0s",
+        "corollary_postcondition_settle"
+      ],
+      "primary_endpoint": "Joint plot/table of premature_observation_rate (obs taken at t < t_ready_ground_truth) vs mean idle_overshoot_ms beyond t_ready; plus downstream task success and mean task wall(vt) time.",
+      "hypothesis": "Pure pixel quiescence exhibits monotone tradeoff (short quiet -> premature high; long quiet -> overshoot high). corollary_postcondition_settle (local OCR verifies Loading gone / target row present, then quiet_ms=60ms) beats the pure-quiescence curve on premature rate at lower overshoot. No LLM calls in either arm -> isolates settle mechanism cleanly."
+    },
+    "EXP_D3_FIRETIME_MOVING_TARGET": {
+      "world": "Moving target with decoy hazard behind old position; N=300 paired trials per regime (seeds 3000..3299 constant velocity; 4000..4299 sinusoidal acceleration).",
+      "arms": [
+        "stale_raw_point_no_guard",
+        "pixel_void_and_reground",
+        "precompiled_static_coordinate",
+        "corollary_live_track_predict_guard"
+      ],
+      "primary_endpoint": "Click point lands inside live target bbox at exact click dispatch time (wrong/decoy click recorded separately).",
+      "latency_model": "In-flight observation-to-dispatch latency sampled from Fast-VLM LogNormal distribution (mean ~1.2s, p10~0.7s, p90~2.0s) plus local ground latency.",
+      "hypothesis": "corollary_live_track_predict_guard beats stale_raw_point and precompiled_static_coordinate on constant velocity and reduces pixel_void_and_reground replan count; advantage narrows on sinusoidal acceleration (pre-registered boundary prediction)."
+    },
+    "EXP_E_DYNACU_BOUNDED": {
+      "tasks_dynamic_fixed_ids": [
+        "C-E2",
+        "D-E3",
+        "D-M1",
+        "E-E1",
+        "E-E3",
+        "F-E2",
+        "F-M1",
+        "J-E1",
+        "J-E2",
+        "J-E3"
+      ],
+      "tasks_static_control_ids": [
+        "S-E1",
+        "S-E2",
+        "S-E3",
+        "S-E4",
+        "S-E5",
+        "S-E6"
+      ],
+      "selection_rule": "IDs chosen BEFORE any model run from task registry & timer interval structure only (periodic/early-completing visual events; static controls first 6 IDs). E-H2 excluded from all visual subsets because hybrid requires an external LLM judge unavailable here.",
+      "protocol": "Unmodified AOI BrowserEnvironment via NightWatch DynaCUEnv actor thread; native timers UNCHANGED; uniform cap min(duration_s, 45.0s) per episode for EVERY arm; max 25 VLM calls; max 30 executed actions; official NARRATION/ACTION format and _parse_output; context format standard_traj_only (NO [PAGE ELEMENTS]); gt_probe=False.",
+      "arms_dynamic": [
+        "fixed_aoi_2s",
+        "nightwatch_pixel_rules",
+        "corollary_obs_guard"
+      ],
+      "arms_static": [
+        "fixed_aoi_2s",
+        "corollary_obs_guard"
+      ],
+      "model": "Qwen3-VL-2B Q4_K_M on llama-server, temp 0, max_tokens 192. Single sequential worker (no concurrent browser episodes competing with CPU VLM).",
+      "primary_endpoint": "Task success validated by AOI validate_dom_result against window.getTaskResult() (DOM-verified only); non-reasoning wall seconds per task; VLM call count; stale/aborted action counts.",
+      "claim_boundary": "Bounded-time (<=45s) paired evaluation on official DynaCU task pages with a 2B quantized local model. NOT comparable to NightWatch/AOI paper 90-240s frontier-model leaderboard numbers; those are cited only as literature context."
+    }
+  },
+  "amendments": [
+    {
+      "amended_at_local": "2026-12-27T23:22:00+08:00",
+      "stage": "AFTER --smoke pilot on 4 seeds per cell, BEFORE any full confirmatory run",
+      "original_prereg_sha256": "3d8015be5bfb4e6ab807d9e76a882b247dc299d440d4a253f5f749821f08e84a",
+      "changes": [
+        {
+          "exp": "EXP_D1",
+          "what": "Replace single corollary_no_cd_ablation structure with 5-arm factorial set: fixed_1s, nightwatch_pixel_rules_exact, corollary_watch_only_reactive (corollary CD watcher, unchanged reactive slow VLM policy), corollary_full (CD watcher + pre-authorized local guarded reflex tier on visible popup; slow planner still used for non-urgent scroll actions), corollary_no_cd_ablation (same local reflex policy but CD translation suppression and habituation OFF). Local reflex per-action latency fixed at 18ms (OCR-confirm + guard + input).",
+          "why_observed_in_smoke": "Smoke showed all slow-reactive arms failing because popup window (700-1600ms) is shorter than sampled planner latency L (~0.7-2.5s): even after an interrupt at popup onset, reactive policy re-enters VLM decode for 1.8s and popup closes. AAPT documents this exact regime; NightWatch explicitly keeps main agent unchanged. Separating watcher-only control from reflex-tier execution prevents conflating watcher quality with action routing policy."
+        },
+        {
+          "exp": "EXP_D2",
+          "what": "Run both clean-background (ambient_motion=False, exp_d2_settle_clean as PRIMARY pre-registered curve) and ambient-motion stress (ambient_motion=True, exp_d2_settle_ambient as SECONDARY stress control). Same 7 arms and seeds. Record settle_timeout_rate explicitly; uniform max_wait_ms=1800.",
+          "why_observed_in_smoke": "On perpetual clock/telemetry animation pixel-only consecutive-frame quiet never converges (100% timeout), hiding the quiet_s premature-vs-overshoot curve. Both conditions are now reported at equal detail."
+        },
+        {
+          "exp": "EXP_D3",
+          "what": "Clarify pixel_void_and_reground screenshot timing: every re-ground model call captures its input screenshot BEFORE the simulated model latency L_ground elapses (as real VLMs do), not after it. Corollary live track predictor uses continuous local CV tracker sampled during L.",
+          "why_observed_in_smoke": "Smoke had inadvertently grounded re-plans on frames captured at model completion time (zero effective grounding age), giving void-and-replan unrealistically perfect hits on continuously moving targets."
+        }
+      ]
+    },
+    {
+      "amended_at_local": "2026-12-27T23:38:00+08:00",
+      "stage": "D1 process stopped mid-run and restarted BEFORE any D1 confirmatory result file was written or read",
+      "changes": [
+        {
+          "exp": "EXP_D1",
+          "what": "Fixed simulator omission: issued scroll actions now call cor.post_motor(MotorEvent(..., issued_ms=vt, ttl_ms=700ms, expected_dy=-0.65*amount)) BEFORE applying motor action; corollary frames are processed centrally once per 33.33ms tick in order. Also changed CorollaryEngine.process temporal windows (motor TTL, epoch debounce, quiet timers) to use frame.timestamp_ms (sensor capture timestamp) instead of wall now_ms().",
+          "why": "Without post_motor delivery the corollary engine never receives corollary discharge for the agent's own scrolls, which is required for reafference identification. Frame timestamps also make replay speed independent of wall CPU speed. D1 had produced NO full output files when stopped, so zero confirmatory observations were discarded."
+        }
+      ]
+    },
+    {
+      "amended_at_local": "2026-12-27T23:45:00+08:00",
+      "stage": "D1 smoke-only correction BEFORE first full D1 output file",
+      "changes": [
+        {
+          "exp": "EXP_D1",
+          "what": "Routine non-popup scroll actions are now issued BEFORE the L-duration planner call so the agent's own 550ms inertial scroll overlaps its reasoning window (instead of occurring after reasoning when screen is static). scroll_anim_ms set to 550ms inertia.",
+          "why": "Smoke with non-overlapping scroll-after-reasoning produced zero self-scroll interference during reasoning for all arms, leaving corollary vs no_cd indistinguishable on false interrupts. Overlap is the realistic regime corollary discharge models (saccadic/scroll reafference during concurrent processing)."
+        }
+      ]
+    },
+    {
+      "id": "AM-2026-12-28-01",
+      "timestamp": "2026-12-28T06:38:00+08:00",
+      "phase": "before any post-fix EXP B/C/E full run; pre-registered before observing post-fix model outcomes",
+      "context": "Sandbox container recycled between 00:14 and 06:20 (2h container lifecycle). All confirmatory EXP D files (D1 local_instant & fast_vlm N=160/arm, D2 clean & ambient N=160/arm, D3 constant & sinusoidal N=300 paired seeds) persisted intact in /mnt. EXP B smoke (16 valid model calls) also persisted intact.",
+      "fixes": [
+        "EXP C pre-fix smoke (00:12) contained 9 rows with prompt_tokens=0 and total_wall_ms ~1ms caused by ConnectError while llama-server had been SIGTERM-killed during an earlier manual interruption. Pre-fix resume treated key in done as completed and averaged those 9 connection-refused rows without calling the model. Quarantined to results/quarantine_pre_fix/. Fix: resume skips only rows with prompt_tokens > 0 and no error; error field recorded per row.",
+        "EXP E pre-fix smoke used MODEL_CALL_TIMEOUT_S=20s with full 1280x720 images and max_tokens=192, causing every call to exceed 20s prefill+decode on 2 CPU cores. Also run_episode finally awaited cancelled cor_task catching only Exception (CancelledError is BaseException in Python 3.12), aborting finally before stream.stop() and client.close(), leaving background grab streams attached to the shared browser.",
+        "Fix EXP E: uniform client-side resize to 640x360 for model input across ALL arms with explicit linear coordinate mapping back to 1280x720 page viewport via scale_aoi_action (unit-tested); prompt states model input image size explicitly; max_tokens=96; per-call timeout 100s bounded by remaining wall budget; propagate_cancel=True so task.cancel raises CancelledError after clean socket close; finally catches BaseException on cor_task cleanup and always stops stream and closes client.",
+        "EXP E wall cap: changed from 45s to configurable WALL_CAP_S (smoke default 60s, full default 120s uniform cap across all arms). Rationale: on 2 CPU cores, multi-image AOI prefill physically exceeds 45s so a 45s cap measured CPU FLOPS bottleneck rather than agent policy. Every record stores wall_cap_s and wall_time_s.",
+        "EXP A X11 harness bug: hardcoded evidence_achieved='L5_BUSINESS' string even when post_click_ocr_verified_DESKTOP_OK was False, and assumed pre-existing Xvfb :100. Fixed to launch self-managed Xvfb via -displayfd, locate and verify buttons purely via colored ROI single-line OCR (never DOM for localization), click ONLY via pyautogui OS mouse (no blind coordinate fallback click), and assign L5_BUSINESS only when BOTH screen pixel ROI OCR AND post-hoc CDP DOM business innerText verification pass; AST unit test enforces this guard."
+      ],
+      "planned_full_run_budget_declaration": "Given 2h container lifecycle and 2-core CPU llama.cpp speed (~10-45s per call depending on image count), full model runs execute sequentially on clean CPU: EXP C full (24 seeds x 3 arms), EXP B full (12 scenes x 4 arms as scripted), and EXP E pre-specified prefix subset (--max-dynamic K --max-static M) chosen BEFORE post-fix outcomes based on elapsed time budget, applied symmetrically to all arms (10 dyn IDs * 3 arms + 6 static IDs * 2 arms is the full target; any subset taken is explicitly recorded in summary)."
+    },
+    {
+      "id": "AM-2026-12-28-02",
+      "timestamp": "2026-12-28T07:04:00+08:00",
+      "phase": "before post-fix EXP E smoke run completes and before any EXP C/B/E full run",
+      "transport_fix": "OpenAICompatModel._complete_stream on CancelledError now synchronously shuts down and closes the underlying TCP socket (_abort_active_response_sync) before raising, and cancel_inflight closes socket synchronously then schedules aclose in background. Verified root cause: async graceful aclose() inside httpx streaming context __aexit__ stalled on active SSE buffers, preventing llama-server from receiving disconnect and freeing its slot for >14 minutes. Unit test asserts cancellation finishes in <1s.",
+      "exp_e_server_args": "llama-server extra args fixed to ['-b','4096','-ub','4096','--reasoning-budget','0','-np','1'] (single slot so prefix cache and slot occupancy are deterministic, no multi-slot cross-talk); model image sent as 640x360 JPEG quality=85 bytes (uniform across arms); WALL_CAP_S smoke default 50s, full default 90s; outer harness wait_for timeout WALL_CAP_S+25s; finally stream.stop and client.close bounded by 4s and 3s timeouts.",
+      "deterministic_time_budget_rule_for_EXP_E_full_subset": "EXP C full (24 seeds x 3 arms) and EXP B full (12 scenes x 4 arms) run first on clean CPU sequentially. Immediately after EXP B full finishes, let T_rem_min be remaining minutes until 2026-12-28 08:05:00 local (conservative container lifecycle deadline). Deterministic lookup table (fixed BEFORE observing any EXP E full outcomes): T_rem_min >= 40 -> (max_dynamic=8, max_static=6); 25 <= T_rem_min < 40 -> (5, 4); 16 <= T_rem_min < 25 -> (3, 2); 8 <= T_rem_min < 16 -> (2, 1); T_rem_min < 8 -> skip EXP E full and report EXP E smoke only explicitly labeled smoke. Selected (max_dynamic, max_static, T_rem_min) and exact ordered task IDs are recorded into summary JSON."
+    },
+    {
+      "id": "AM-2026-12-28-03",
+      "timestamp": "2026-12-28T06:43:08+0800",
+      "phase": "before clean EXP E smoke re-run completes and before any EXP C/B/E full runs",
+      "background_stream_cpu_fix": "EpisodeStream background screenshot rate reduced from 10Hz PNG (1280x720) to 3Hz uniformly for ALL arms (10Hz screenshot capture consumed ~1 CPU core in Chromium compositor/PNG encode and starved 2-thread llama.cpp decode from ~35 tok/s down to 1-3 tok/s under 2-core CPU budget).",
+      "output_budget": "Model output max_tokens=56 (sufficient for NARRATION+ACTION; measured typical output 33 tokens) with prompt instruction Keep NARRATION brief (under 12 words). MODEL_CALL_TIMEOUT_S=75s bounded by remaining episode budget+25s. WALL_CAP_S smoke default 60s, full default 120s (uniform across arms; outer harness wait_for WALL_CAP_S+25s). This supersedes only the wall_cap_s numeric defaults of AM-02 (AM-02 object retained verbatim in amendments).",
+      "itt_vs_infra_rule_fixed": "A policy that interrupts model calls during prefill legitimately completes 0 tokens from llama.cpp (usage only returned on finished generations). Pre-fix AM-02 is_infra_bad checked tokens_prompt==0, which wrongly retried/discounted policy-induced thrashing as infrastructure failure. Fixed: infra-incomplete is ONLY end_reason in (harness_outer_timeout, cancelled_outer), exception:*, or vlm_calls_started==0. Policies that interrupt all calls to 0 completions are scored success=False inside ITT with interrupted_calls and discarded_model_s reported in full."
+    },
+    {
+      "id": "AM-2026-12-28-04",
+      "timestamp": "2026-12-28T06:44:43+0800",
+      "phase": "applied before any completed EXP E episode with post-fix parameters; chosen from live kernel memory/IO telemetry, not outcome metrics",
+      "measured_evidence": "vmstat during EXP E showed bi=1,111,240 KB/s (1.1GB/s disk reads) and sy=73-79% kernel CPU with only us=13-16% user CPU, MemAvailable=317MB, free=37MB, swap=0. llama-server RSS=2.40GB, Python benchmark RSS=540MB (dominated by StreamHub(maxlen=160) holding 160 uncompressed 1280x720 RGB arrays = ~442MB), plus system Xvnc/browser_guard and two Chromium instances. This caused kernel page-cache eviction and disk re-paging of mmap GGUF weights on every decode token (864ms/token instead of ~30ms/token).",
+      "changes_uniform_across_all_arms": "EXP E StreamHub(maxlen=12) (~33MB for 4s @3Hz instead of 442MB, freeing ~410MB RAM); llama-server ctx_size=4096 with -b 2048 -ub 2048 (plenty for 640x360 image ~225 visual tokens, reducing compute buffers/KV by hundreds of MB); -np 1 unchanged. Resume: clean only COMPLETED episodes of non-smoke runs; smoke JSONL restarted fresh after clearing previous partial memory-thrash smoke attempts (archived to quarantine_pre_fix/)."
+    },
+    {
+      "id": "AM-2026-12-28-05",
+      "timestamp": "2026-12-28T06:47:42+0800",
+      "phase": "Before any full EXP C, EXP B, or EXP E runs start (EXP C smoke 3 seeds and EXP B smoke 4 scenes completed earlier; EXP E smoke running now is smoke only)",
+      "supersedes": "Only replaces the lookup table values of AM-2026-12-28-01's planned_full_run_budget_declaration / AM-02 deterministic_time_budget_rule_for_EXP_E_full_subset; all prior amendment objects remain untouched in array.",
+      "full_order": "Strict sequential single-process clean-CPU order after EXP E smoke exits cleanly: (1) EXP C full 24 seeds x 3 arms; (2) EXP B full 12 scenes x 4 arms; (3) EXP E full prefix subset with --wall-cap-s 90. Each benchmark script writes per-sample JSONL to /mnt after every sample and supports resume.",
+      "deterministic_subset_grid": {
+        "formula": "T_rem_min = (epoch(2026-12-28 08:08:00 local) - epoch(when EXP B full finishes)) / 60. Candidate tuples (K=max_dynamic, M=max_static, episodes=3*K+2*M) in FIXED priority order: (10,6,42), (8,5,34), (6,4,26), (5,3,21), (4,3,18), (3,2,13), (2,1,8), (1,0,3), (0,0,0). Choose FIRST tuple in this fixed priority order whose conservative cost (episodes * 2.5 minutes, exceeding worst-case WALL_CAP_S 90s + 25s outer + retries margin) is <= T_rem_min. Symmetric prefix slice of pre-registered DYNAMIC_IDS and STATIC_IDS across all arms.",
+        "priority_list_K_M": [
+          [
+            10,
+            6
+          ],
+          [
+            8,
+            5
+          ],
+          [
+            6,
+            4
+          ],
+          [
+            5,
+            3
+          ],
+          [
+            4,
+            3
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "exp_e_smoke_gate_for_full": "Pipeline proceeds to full runs iff EXP E smoke process exits rc=0 and its summary JSON exists and dom_prompt_violations_total == 0 for reported arms with samples and at least half of smoke episodes launched >=1 VLM call (mechanics gate, NOT success-rate cherry-picking)."
+    },
+    {
+      "id": "AM-2026-12-28-06",
+      "timestamp": "2026-12-28T06:50:13+0800",
+      "phase": "Applied while EXP E smoke v4 still running its remaining smoke episodes on old in-memory code; BEFORE post-AM-06 smoke and before all full C/B/E runs",
+      "root_cause": "EP C-E2 corollary_obs_guard hit harness_outer_timeout (WALL_CAP_S+25s) whereas fixed arms finished at wall_cap ~70.5s. Cause: loop allowed a NEW model call to start at WALL_CAP_S-0.5s with per_call_timeout up to rem_s+25s, followed by uncapped adapter.grab() and check_done(), exceeding WALL_CAP_S+25s; outer timeout branch then constructed a synthetic record with executed_steps=0, tokens_prompt=0 erasing real completed work.",
+      "fixes_uniform_across_all_arms": [
+        "No new model turn starts unless remaining budget >= MIN_NEW_CALL_BUDGET_S = 12.0s (checked in both outer and inner loops).",
+        "per_call_timeout = min(75s, max(8s, rem_s + 8s)); post-action fixed/settle waits bounded by remaining budget; check_done bounded by 8s timeout (falls back to last measured check_done).",
+        "Outer harness hard wait_for raised to WALL_CAP_S + 45s (well above graceful upper bound WALL_CAP_S+16s).",
+        "progress_box continuously records real executed_steps, vlm_calls, tokens, interrupted/void counts and last_check_done; any extreme harness_outer_timeout row preserves these REAL measured values instead of zeros and is kept in ITT (with harness_outer_timeout_count reported explicitly per arm). Infra retry now triggers ONLY for vlm_calls_started==0, cancelled_outer, or exception:*.",
+        "cor_watcher_loop local ROI OCR throttle changed from 350ms to 800ms to reduce CPU contention with model prefill (non_reasoning_s measured and reported)."
+      ],
+      "orchestrator_change": "Old wrapper PID 10746 replaced by v2 orchestrator that waits for smoke v4 to finish untouched, archives pre-AM06 smoke artifacts to quarantine_pre_fix, runs a fresh post-AM06 EXP E smoke on clean CPU and checks mechanics gate (rc==0, dom_violations_total==0, harness_outer_timeout_count==0, >=half rows with vlm_calls_started>=1), then runs EXP C full -> EXP B full -> EXP E full AM-05 budget subset."
+    },
+    {
+      "id": "AM-2026-12-28-07",
+      "timestamp": "2026-12-28T06:51:37+0800",
+      "note": "Metric bookkeeping only (zero behavioral impact): added model_busy_including_discarded_s = (model_busy_ms + discarded_model_ms)/1000 alongside non_reasoning_s and discarded_model_s, since interrupted generations discard compute recorded in discarded_model_ms rather than completed model_busy_ms. Observed pre-AM06 smoke pathology on D-E3: nightwatch_pixel_rules did 25 VLM calls, 25 interruptions, 0 executed steps in 45.6s (hit MAX_VLM_CALLS=25)."
+    },
+    {
+      "id": "AM-2026-12-28-08",
+      "timestamp": "2026-12-28T07:00:18+0800",
+      "note": "Storage durability fix only (zero effect on prompts, policies, or metrics): benchmark JSONL append on /mnt FUSE portal mount hit O_APPEND create/staging behavior (first 2 appends appeared written but file absent from ls; 3rd open raised FileNotFoundError and process exit lost staged rows). All benchmark JSONL writes now go to local ext4 /tmp/corollary_results/<name>.jsonl first and immediately mirror via full Path.write_text() to benchmarks/results/<name>.jsonl inside try/except so mirror issues never kill completed model inferences; resume merges both sources. Pre-fix crashed partial C/B full attempts produced no valid on-disk JSONL; full C and B therefore start clean from pre-registered seed 1. Post-AM06 EXP E smoke already passed gate (6/6 with VLM, 0 harness_outer_timeout, 0 DOM violations) and is reused without re-running."
+    },
+    {
+      "id": "AM-2026-12-28-09",
+      "timestamp": "2026-12-28T07:01:25+0800",
+      "note": "Follow-up to AM-08 (still zero C/B full data collected): AM-08 regex replacement only replaced load_jsonl_keys and left a second legacy append_jsonl definition shadowing the new one; orchestrator v3 halted cleanly on first rc=1 as designed after 2 model calls. Fixed via AST-based deletion of all prior load_jsonl_keys/append_jsonl definitions followed by single verified implementation, live roundtrip test on both benchmark modules passed (local ext4 + /mnt write_text mirror both exist). Relaunched full chain for clean C full -> B full -> E full subset."
+    },
+    {
+      "id": "AM-2026-12-28-10",
+      "timestamp": "2026-12-28T07:07:26+0800",
+      "phase": "Before fresh EXP C full and EXP B full runs with the unified server memory profile",
+      "evidence": "vmstat during EXP C row 22+ showed MemAvailable dropping to 369MB and bi spiking to 946,068 KB/s (mmap weight disk re-paging), wall times jumping from ~1.7-11s to 29-51s on identical tasks. Root cause: llama-server started with ctx_size=8192 and default 4 KV slots (n_slots=4) plus -b/-ub 4096 compute buffers accumulated several GB RSS across slots, squeezing page cache below the 1.55GB GGUF+mmproj working set.",
+      "change_uniform_for_all_arms_in_B_and_C": "llama-server for EXP B and EXP C set uniformly to ctx_size=4096, -np 1 (single KV slot, no 4-slot KV/image-cache accumulation), -b 2048 -ub 2048 (compute buffer sized for 640x360 image sequences and 8-image prompts, auto-batched), keeping --reasoning-budget 0 and --video-fps 4. Model weights, prompts, max_tokens (64 for B, 48 for C), temperature=0.0 and scoring code are UNCHANGED.",
+      "clean_restart": "Partial 24 EXP C rows from pre-AM10 4-slot server are quarantined in results/quarantine_pre_fix/exp_c_partial24_pre_AM10_*.jsonl (not mixed into full C summary). Both EXP C full (24 seeds x 3 arms) and EXP B full (12 scenes x 4 arms) run fresh from seed 1 on the single unified server profile sequentially on clean CPU. EXP E full subset follows AM-05 deterministic time-budget grid unchanged (deadline 08:08 local).",
+      "note_on_smoke_comparison": "EXP B smoke from earlier (ctx=8192 default 4 slots) remains labeled smoke-only and is never mixed with EXP B full."
+    },
+    {
+      "id": "AM-2026-12-28-11",
+      "timestamp": "2026-12-28T07:20:25+0800",
+      "phase": "Before any post-AM10 EXP C full, EXP B full, or EXP E full episodes complete (current run none started yet; GGUF re-downloading)",
+      "container_recycle_note": "At ~07:07–07:10 an external restart attempt (while old partial processes were contending for RAM and two llama-server processes overlapped before SIGKILL completed) caused the sandbox container to become unresponsive and be recycled by the platform into a fresh container at 2026-12-28 07:17:55 local. All files under /mnt persisted intact (D1/D2/D3, EXP A verified, post-AM06 smoke gate, preregistration with AM-01..AM-10, source code, prebuilt llama tar cache, external repos). /tmp was cleared by container recreation.",
+      "new_container_deadline": "Conservative new container deadline is 2026-12-28 09:05:00 local (new container started 07:17:55, 2h lifecycle -> ~09:18, leaving ~13 min margin). AM-05 priority grid [[10,6],[8,5],[6,4],[5,3],[4,3],[3,2],[2,1],[1,0],[0,0]] with formula 'first tuple in fixed priority order whose (3K+2M)*2.5 minutes cost <= T_rem_min' is UNCHANGED except T_rem_min is computed against this new 09:05:00 deadline at the moment EXP B full finishes.",
+      "single_instance_guard": "Full chain orchestrator enforces: offline pytest passes first; strictly sequential subprocess execution (C full 24 seeds x 3 arms -> B full 12 scenes x 4 arms -> E budget subset with --wall-cap-s 90); before every step it verifies via /proc scan that ZERO llama-server processes exist (never two llama-servers concurrently); halts immediately on any rc!=0."
+    }
+  ]
+}

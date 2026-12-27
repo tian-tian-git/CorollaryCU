@@ -1,0 +1,35 @@
+{
+  "recorded_at_local": "2026-12-28 06:52:41 +0800",
+  "platform": "Linux-6.18.68-x86_64-with-glibc2.36",
+  "python": "3.12.12",
+  "cpu_model": "AMD EPYC",
+  "cpu_count_logical": 2,
+  "ram_total_mb": 4006,
+  "swap_mb": 0,
+  "llama_cpp": {
+    "tag": "b13732",
+    "commit": "c75707e2f5537d21e36b3df529b5b2e6f4d42a90",
+    "version_output": "version: 1.2.0-dev (build 13732, commit c75707e2f)\nbuilt with GNU 11.4.0 for Linux x86_64"
+  },
+  "models": {
+    "Qwen3VL-2B-Instruct-Q4_K_M.gguf": {
+      "size_bytes": 1107409952,
+      "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae"
+    },
+    "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf": {
+      "size_bytes": 445053216,
+      "sha256": "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82"
+    }
+  },
+  "external_pins": {
+    "aoi": {
+      "repo": "19PINE-AI/aoi",
+      "commit": "5ee56ceee768fe6a3f3cfa9aaab6c81dfa31407d"
+    },
+    "nightwatch": {
+      "repo": "SuJQ0722/NightWatch",
+      "commit": "60e47da9f00d6e4186fd9d6fb8348cd449d3c2dc"
+    }
+  },
+  "network_model_api_status": "Sandbox built-in gateway credential returned HTTP 403 for cloud model endpoints; all model experiments run locally on CPU."
+}
