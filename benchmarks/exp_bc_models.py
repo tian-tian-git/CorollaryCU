@@ -96,6 +96,13 @@ def summarize_binary(vals: list[bool]) -> dict[str, Any]:
     return {"k": k, "n": n, "rate": k / n if n else 0.0, "wilson95": [lo, hi]}
 
 
+
+
+
+
+
+
+
 # ==================================================================== EXP B scenes
 CODES = ["K7M2", "P4X8", "R9V3", "T6N5", "B3H9", "Q8Z2"]
 
@@ -192,7 +199,7 @@ def generate_b_scene(seed: int, kind_idx: int) -> tuple[list[np.ndarray], dict]:
                 start_pos = 0.18 if first_dir == "left" else 0.50
                 end_pos = 0.50 if last_dir == "right" else 0.18
                 pos = start_pos + (end_pos - start_pos) * frac
-            im = Image.new("RGB", (640, 360), (248, 250, 252))
+            im = Image.new("RGB", (248, 250, 252)) if False else Image.new("RGB", (640, 360), (248, 250, 252))
             d = ImageDraw.Draw(im)
             d.rectangle((0, 0, 640, 42), fill=(30, 41, 59))
             d.text((18, 13), "Kinematics Track Monitor", fill=(226, 232, 240), font=f_small)
@@ -573,7 +580,7 @@ async def main_async():
     out_dir.mkdir(parents=True, exist_ok=True)
     srv = LlamaCppServer(
         LLAMA_BIN, MODEL_PATH, MMPROJ_PATH, ctx_size=4096, threads=2,
-        extra_args=["-b", "2048", "-ub", "2048", "--reasoning-budget", "0", "--video-fps", "4", "-np", "1"],
+        extra_args=["-b", "2048", "-ub", "2048", "--reasoning-budget", "0", "--video-fps", "4", "-np", "1", "--cache-ram", "0", "--ctx-checkpoints", "0"],
         log_path="/tmp/exp_bc_llama.log",
     )
     async with srv:
