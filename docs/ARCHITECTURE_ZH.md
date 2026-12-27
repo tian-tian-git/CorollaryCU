@@ -251,9 +251,10 @@ $$
 
 ## 9. 并发取消与故障恢复语义
 
-- **HTTP 流取消与生成计费边界**：`OpenAICompatModel.cancel_inflight()` 主动关闭底层流连接，本地 `llama-server` 收到断开后中止该槽生成；对于远程云 API，**客户端取消 HTTP 流不保证服务端立即停止计费 token**（服务端可能仍完成已提交推理）——因此账本里分开记录“客户端观测到的中断丢弃时间 `discarded_model_ms`”与“服务端报告 usage”，不夸大为已省下云端账单。
-- **取消语义一致性**：`OpenAICompatModel` 支持两种取消模式：默认协作模式下，外部取消与 `cancel_inflight()` 返回 `ModelResponse(cancelled=True)`；在 `propagate_cancel=True` 模式下，外部 `task.cancel()` 会在先同步关闭底层 TCP socket（`_abort_active_response_sync`：`shutdown(SHUT_RDWR)` + `close()`，微秒级不阻塞事件循环，避免优雅 `aclose()` 在 SSE 缓冲上卡死导致服务端槽位永不释放）后重新抛出 `asyncio.CancelledError`；调用方显式捕获并确保被取消的生成绝不执行、不进轨迹。对于远程云 API，客户端取消不保证服务端立即停止计费 token，因此账本分开记录 `discarded_model_ms` 与服务端 usage。
-- **`CancelledError` 是 BaseException**：所有清理路径（`AppState.stop_active`、`runtime.stop`、EXP E `finally`）在 `await` 被取消的子任务时显式捕获 `(asyncio.CancelledError, Exception)` 或 `BaseException` 并配硬超时，保证清理绝不冒泡成 HTTP 500 或卡死收尾。服务层 `_runner` 捕获外层 `CancelledError` 时把 `last_summary` 标为 `{"status":"cancelled","success":False}` 后重新抛出，保持协程取消契约。
+- **HTTP 流取消与同步 socket 切断**：`OpenAICompatModel.cancel_inflight()` 先同步执行 `_abort_active_response_sync()`（对底层 socket `shutdown(SHUT_RDWR)` + `close()`，微秒级完成、绝不在事件循环里等待缓冲清空），再将优雅 `aclose()` 放到后台任务里异步收尾。这样在 llama.cpp 单槽生成途中取消时，服务端在毫秒级收到 TCP 断开并释放槽位（实测优雅 `aclose()` 在 SSE 流繁忙时会卡住导致服务端继续空转 >14 分钟）。
+- **双模式取消契约**：默认 `propagate_cancel=False`（保持向后兼容），外部取消与协作取消返回 `ModelResponse(cancelled=True)`；在 `propagate_cancel=True` 模式下（供 EXP E 等监控循环使用），外部 `task.cancel()` 在同步切断 socket 后**重新抛出 `asyncio.CancelledError`**（依据 `current_task().cancelling() > 0` 区分外部取消与内部异常），绝不把已取消的生成当正常动作执行。对于远程云 API，客户端取消 HTTP 流不保证服务端立即停止计费 token，因此账本分开记录 `discarded_model_ms` 与服务端 usage。
+- **`CancelledError` 是 BaseException 与超时兜底**：所有清理路径（`AppState.stop_active`、`runtime.stop`、EXP E `finally`）显式捕获 `BaseException` 并配 `asyncio.wait_for` 硬超时（1.5–4s），保证 `finally` 一定走完（之前 `except Exception` 接不住 `CancelledError` 导致 `stream.stop()` 未执行、抓屏协程泄漏占用浏览器）。服务层 `_runner` 捕获外层 `CancelledError` 时把 `last_summary` 标为 `{"status":"cancelled","success":False}` 后重新抛出。
+- **资源预算不变量（4GB RAM 实测教训）**：运行 `llama-server`（GGUF mmap 权重 ~1.55GB）时必须预留足够页缓存容纳权重常驻，并控制帧缓冲内存（EXP E `StreamHub(maxlen=12)` 仅 33MB 而非 442MB；模型服务单槽 `-np 1 -c 4096` 避免多槽 KV cache 膨胀）。严禁两个 `llama-server` 并发运行，否则物理内存挤压会导致内核每秒 GB 级磁盘重读 mmap 权重并触发 OOM。
 
 ---
 
