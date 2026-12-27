@@ -210,7 +210,7 @@
         {
           "exp": "EXP_D1",
           "what": "Routine non-popup scroll actions are now issued BEFORE the L-duration planner call so the agent's own 550ms inertial scroll overlaps its reasoning window (instead of occurring after reasoning when screen is static). scroll_anim_ms set to 550ms inertia.",
-          "why_observed_in_smoke": "Smoke with non-overlapping scroll-after-reasoning produced zero self-scroll interference during reasoning for all arms, leaving corollary vs no_cd indistinguishable on false interrupts. Overlap is the realistic regime corollary discharge models (saccadic/scroll reafference during concurrent processing)."
+          "why": "Smoke with non-overlapping scroll-after-reasoning produced zero self-scroll interference during reasoning for all arms, leaving corollary vs no_cd indistinguishable on false interrupts. Overlap is the realistic regime corollary discharge models (saccadic/scroll reafference during concurrent processing)."
         }
       ]
     },
