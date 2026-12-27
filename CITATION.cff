@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+title: "CorollaryCU: A Biomimetic Multi-Clock Runtime for Computer Use"
+message: "If you use this software or its benchmark protocol, please cite it."
+type: software
+authors:
+  - name: "Zhewen Tian"
+date-released: 2026-12-27
+license: Apache-2.0
+repository-code: "https://github.com/tian-tian-git/CorollaryCU"
+keywords:
+  - computer-use
+  - gui agents
+  - active vision
+  - corollary discharge
+  - multimodal large language models
