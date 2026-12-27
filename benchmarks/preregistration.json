@@ -210,7 +210,7 @@
         {
           "exp": "EXP_D1",
           "what": "Routine non-popup scroll actions are now issued BEFORE the L-duration planner call so the agent's own 550ms inertial scroll overlaps its reasoning window (instead of occurring after reasoning when screen is static). scroll_anim_ms set to 550ms inertia.",
-          "why": "Smoke with non-overlapping scroll-after-reasoning produced zero self-scroll interference during reasoning for all arms, leaving corollary vs no_cd indistinguishable on false interrupts. Overlap is the realistic regime corollary discharge models (saccadic/scroll reafference during concurrent processing)."
+          "why_observed_in_smoke": "Smoke with non-overlapping scroll-after-reasoning produced zero self-scroll interference during reasoning for all arms, leaving corollary vs no_cd indistinguishable on false interrupts. Overlap is the realistic regime corollary discharge models (saccadic/scroll reafference during concurrent processing)."
         }
       ]
     },
@@ -345,6 +345,14 @@
       "container_recycle_note": "At ~07:07–07:10 an external restart attempt (while old partial processes were contending for RAM and two llama-server processes overlapped before SIGKILL completed) caused the sandbox container to become unresponsive and be recycled by the platform into a fresh container at 2026-12-28 07:17:55 local. All files under /mnt persisted intact (D1/D2/D3, EXP A verified, post-AM06 smoke gate, preregistration with AM-01..AM-10, source code, prebuilt llama tar cache, external repos). /tmp was cleared by container recreation.",
       "new_container_deadline": "Conservative new container deadline is 2026-12-28 09:05:00 local (new container started 07:17:55, 2h lifecycle -> ~09:18, leaving ~13 min margin). AM-05 priority grid [[10,6],[8,5],[6,4],[5,3],[4,3],[3,2],[2,1],[1,0],[0,0]] with formula 'first tuple in fixed priority order whose (3K+2M)*2.5 minutes cost <= T_rem_min' is UNCHANGED except T_rem_min is computed against this new 09:05:00 deadline at the moment EXP B full finishes.",
       "single_instance_guard": "Full chain orchestrator enforces: offline pytest passes first; strictly sequential subprocess execution (C full 24 seeds x 3 arms -> B full 12 scenes x 4 arms -> E budget subset with --wall-cap-s 90); before every step it verifies via /proc scan that ZERO llama-server processes exist (never two llama-servers concurrently); halts immediately on any rc!=0."
+    },
+    {
+      "id": "AM-2026-12-28-12",
+      "timestamp": "2026-12-28T07:38:00+08:00",
+      "stage": "pre_confirmatory_for_fresh_full_C_B_E_runs",
+      "issue": "EXP C full (pre-AM-12) ran ~32 rows cleanly at ~6.5s mean wall/request, then degraded sharply at rows 33-38 to 33-47s wall per request. Diagnosis via /proc/<pid>/status, smaps_rollup and vmstat: llama.cpp b13732 defaults --cache-ram 8192 (MiB) and --ctx-checkpoints 32 per slot. Over ~38 requests with unique images, llama-server accumulated 3,035,504 kB RssAnon (VmData 4.02GB) on a 4,006MB no-swap host, compressing model GGUF mmap residency (RssFile) to 42MB and causing 1.07GB/s block reads (bi=1071772 KB/s, sy=66%, decode 0.91 tok/s vs ~30 tok/s normal).",
+      "change": "For EXP B, EXP C, and EXP E local llama-server extra_args ONLY: append '--cache-ram 0 --ctx-checkpoints 0' (disables external RAM prompt/KV state cache and context checkpoints; slot KV capacity remains fixed at -c 4096 and slot-level prompt prefix caching is unchanged; model weights Q4_K_M/Q8_0, threads=2, temperature=0, prompts, images, max_tokens and parsers are identical). Quarantined the ENTIRE pre-AM-12 partial EXP C batch (preserved intact at benchmarks/results/quarantine_pre_fix/exp_c_raw_pre_AM12_073347.jsonl, 38 rows) so no selective row dropping occurs and wall-clock timings are never mixed across thrashing/non-thrashing regimes; EXP C full restarts fresh from seed 3000 (24 seeds x 3 arms = 72 rows), EXP B full (12 scenes x 4 arms = 48 rows), EXP E subset under unchanged AM-11 grid formula toward 09:05 deadline with --wall-cap-s 90. Orchestrator logs llama-server RssAnon and MemAvailable every 20s to benchmarks/results/mem_watch.log for audit.",
+      "reason": "Prevent host RAM exhaustion caused by llama-server b13732 default 8GB cache-ram on a 4GB machine; pure resource fix with zero effect on model weights or prompts. Registered and pushed to GitHub before starting the fresh AM-12 confirmatory runs."
     }
   ]
 }
