@@ -103,6 +103,8 @@ def summarize_binary(vals: list[bool]) -> dict[str, Any]:
 
 
 
+
+
 # ==================================================================== EXP B scenes
 CODES = ["K7M2", "P4X8", "R9V3", "T6N5", "B3H9", "Q8Z2"]
 
@@ -148,7 +150,7 @@ def generate_b_scene(seed: int, kind_idx: int) -> tuple[list[np.ndarray], dict]:
         for i in range(24):
             idx = min(3, i // 6)
             cur = order[idx]
-            im = Image.new("RGB", (640, 360), (15, 23, 42))
+            im = Image.new("RGB", (15, 23, 42))
             d = ImageDraw.Draw(im)
             d.text((24, 18), "Sequential Item Presentation", fill=(148, 163, 184), font=f_small)
             palette = [(37, 99, 235), (5, 150, 105), (180, 83, 9), (109, 40, 217)]
@@ -199,7 +201,7 @@ def generate_b_scene(seed: int, kind_idx: int) -> tuple[list[np.ndarray], dict]:
                 start_pos = 0.18 if first_dir == "left" else 0.50
                 end_pos = 0.50 if last_dir == "right" else 0.18
                 pos = start_pos + (end_pos - start_pos) * frac
-            im = Image.new("RGB", (248, 250, 252)) if False else Image.new("RGB", (640, 360), (248, 250, 252))
+            im = Image.new("RGB", (640, 360), (248, 250, 252))
             d = ImageDraw.Draw(im)
             d.rectangle((0, 0, 640, 42), fill=(30, 41, 59))
             d.text((18, 13), "Kinematics Track Monitor", fill=(226, 232, 240), font=f_small)
