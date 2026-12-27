@@ -59,6 +59,13 @@ MIN_NEW_CALL_BUDGET_S = 12.0
 EVIDENCE_DIR = Path("/mnt/agents/output/corollary_artifacts/evidence/dynacu")
 
 
+
+
+
+
+
+
+
 class EpisodeStream:
     """Background screenshot grabber (instantiated at uniform 3Hz for all arms, like NightWatch stream.start())."""
 
@@ -717,7 +724,7 @@ async def main_async():
     adapter = DynaCUBrowserAdapter(api)
     srv = LlamaCppServer(
         LLAMA_BIN, MODEL_PATH, MMPROJ_PATH, ctx_size=4096, threads=2,
-        extra_args=["-b", "2048", "-ub", "2048", "--reasoning-budget", "0", "-np", "1"],
+        extra_args=["-b", "2048", "-ub", "2048", "--reasoning-budget", "0", "-np", "1", "--cache-ram", "0", "--ctx-checkpoints", "0"],
         log_path="/tmp/exp_e_llama.log",
     )
 
