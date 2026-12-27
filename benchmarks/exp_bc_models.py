@@ -150,7 +150,7 @@ def generate_b_scene(seed: int, kind_idx: int) -> tuple[list[np.ndarray], dict]:
         for i in range(24):
             idx = min(3, i // 6)
             cur = order[idx]
-            im = Image.new("RGB", (15, 23, 42))
+            im = Image.new("RGB", (640, 360), (15, 23, 42))
             d = ImageDraw.Draw(im)
             d.text((24, 18), "Sequential Item Presentation", fill=(148, 163, 184), font=f_small)
             palette = [(37, 99, 235), (5, 150, 105), (180, 83, 9), (109, 40, 217)]
