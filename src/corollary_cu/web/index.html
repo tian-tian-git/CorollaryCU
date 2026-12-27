@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050810">
+<title>CorollaryCU · 伴随放电多时钟观测台</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1220'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%2322d3ee'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme: dark;
+  /* Primitive tier (exact reference palette expressed in OKLCH) */
+  --p-bg: oklch(13.49% 0.0193 264.32);
+  --p-panel: oklch(18.40% 0.0304 265.82);
+  --p-panel-2: oklch(21.83% 0.0362 262.46);
+  --p-border: oklch(26.90% 0.0529 266.15);
+  --p-cyan: oklch(79.71% 0.1339 211.53);
+  --p-mint: oklch(77.29% 0.1535 163.22);
+  --p-amber: oklch(83.69% 0.1644 84.43);
+  --p-red: oklch(71.06% 0.1661 22.22);
+  --p-violet: oklch(62% 0.1216 280.78);
+  --p-text-hi: oklch(94.37% 0.0154 257.20);
+  --p-text-mid: oklch(76% 0.0383 261.26);
+  --p-text-dim: oklch(68% 0.0402 261.21);
+  /* Semantic tier */
+  --bg: var(--p-bg); --surface-1: var(--p-panel); --surface-2: var(--p-panel-2);
+  --line: var(--p-border); --live: var(--p-cyan); --ok: var(--p-mint);
+  --reaf: var(--p-amber); --veto: var(--p-red); --plan: var(--p-violet);
+  --txt: var(--p-text-hi); --muted: var(--p-text-mid); --subtle: var(--p-text-dim);
+  /* Component tier */
+  --font-mono: ui-monospace, "JetBrains Mono", "Inconsolata", "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+  --font-sans: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --radius: 8px; --gutter: 12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--font-sans);min-height:100dvh;overflow-x:hidden}
+body{background-image:radial-gradient(1100px 600px at 50% -180px, oklch(24% 0.05 250 / .35), transparent 70%)}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--live);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:1px dashed var(--live);outline-offset:3px;box-shadow:0 0 0 3px oklch(79.71% 0.1339 211.53 / .12)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:oklch(36% 0.06 265)}
+
+/* Header chrome */
+.topbar{position:sticky;top:0;z-index:40;background:oklch(14% 0.02 264 / .94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1920px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-title{font-family:var(--font-mono);font-weight:700;font-size:18px;letter-spacing:.06em;line-height:1.1}
+.brand-sub{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.06em;margin-top:3px}
+.led-group{display:flex;gap:6px;align-items:center;padding:0 8px;border-left:1px solid var(--line);border-right:1px solid var(--line);height:28px}
+.led{width:8px;height:8px;border-radius:50%;display:inline-block}
+.led.g{background:var(--ok);box-shadow:0 0 8px oklch(77% 0.15 163 / .5)}
+.led.a{background:var(--reaf)}
+.led.r{background:var(--veto)}
+.mode-badge{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;background:var(--surface-1);white-space:nowrap}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--reaf);animation:pulse 1.5s ease-in-out infinite}
+.mode-badge.live .pulse-dot{background:var(--live);box-shadow:0 0 8px var(--live)}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
+.nav-tabs{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.nav-tab{background:transparent;border:1px solid transparent;padding:8px 12px;border-radius:6px;font-family:var(--font-mono);font-size:12px;color:var(--muted);cursor:pointer;min-height:40px}
+.nav-tab:hover{color:var(--txt);background:var(--surface-2)}
+.nav-tab.active{color:var(--live);border-color:var(--line);background:var(--surface-2)}
+
+/* Ticker */
+.ticker-wrap{overflow:hidden;border-bottom:1px solid var(--line);background:var(--surface-1);position:relative}
+.ticker-track{display:flex;gap:42px;white-space:nowrap;padding:7px 0;font-family:var(--font-mono);font-size:11.5px;color:var(--muted);width:max-content;animation:tick 56s linear infinite}
+.ticker-wrap:hover .ticker-track{animation-play-state:paused}
+.ticker-track b{color:var(--live);font-weight:600}
+.ticker-track span.item{display:inline-flex;align-items:center;gap:8px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* Main layout */
+.shell{max-width:1920px;margin:0 auto;padding:12px 16px 32px}
+.view{display:none}
+.view.active{display:block}
+.obs-grid{display:grid;grid-template-columns:280px minmax(0,1fr) 380px;gap:var(--gutter);align-items:start;grid-template-areas:"left center right"}
+.col-left{grid-area:left;display:flex;flex-direction:column;gap:var(--gutter);min-width:0}
+.col-center{grid-area:center;display:flex;flex-direction:column;gap:var(--gutter);min-width:0}
+.col-right{grid-area:right;display:flex;flex-direction:column;gap:var(--gutter);min-width:0}
+.panel{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius);position:relative;min-width:0}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.panel-hd .zh{letter-spacing:.04em;color:var(--txt);font-weight:600;font-size:12px;text-transform:none;font-family:var(--font-sans)}
+.panel-bd{padding:12px}
+.hairline-top{border-top:1px solid var(--line)}
+
+/* Buttons & inputs */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--surface-2);color:var(--txt);padding:8px 12px;border-radius:6px;cursor:pointer;font-family:var(--font-mono);font-size:12px;min-height:40px;transition:transform .15s ease,background .15s ease,border-color .15s ease;text-decoration:none;line-height:1.2}
+.btn svg{flex:none}
+.btn:hover{background:oklch(26% 0.04 262);border-color:oklch(40% 0.06 262);text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.primary{background:oklch(79.71% 0.1339 211.53 / .14);border-color:var(--live);color:var(--live);font-weight:600}
+.btn.primary:hover{background:oklch(79.71% 0.1339 211.53 / .24)}
+.btn.danger{border-color:oklch(71% 0.166 22 / .5);color:var(--veto)}
+.btn.ok-btn{border-color:oklch(77% 0.15 163 / .5);color:var(--ok)}
+.btn.block{width:100%}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.field{margin-bottom:10px}
+.field label.lbl{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+select,input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font-family:var(--font-mono);font-size:12.5px;color:var(--txt);min-height:40px}
+input[type=range]{width:100%;accent-color:var(--live);cursor:pointer;min-height:28px}
+.range-val{font-family:var(--font-mono);font-size:12px;color:var(--live);float:right}
+.hint{font-size:11.5px;color:var(--subtle);line-height:1.55;margin-top:6px}
+
+/* Radar-node glowing checkboxes */
+.radar-check{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer;font-size:13px;color:var(--txt);position:relative}
+.radar-check input{position:absolute;opacity:0;width:22px;height:22px;margin:0;cursor:pointer}
+.radar-ring{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line);position:relative;flex:none;transition:all .15s ease;background:var(--bg)}
+.radar-ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:transparent;transition:background .15s ease}
+.radar-check input:checked + .radar-ring{border-color:var(--live);box-shadow:0 0 0 3px oklch(79.71% 0.1339 211.53 / .14)}
+.radar-check input:checked + .radar-ring::after{background:var(--live)}
+.radar-check input:focus-visible + .radar-ring{outline:1px dashed var(--live);outline-offset:3px}
+
+/* Viewport vessel */
+.vessel{border:1px solid var(--line);background:#070c16;border-radius:var(--radius);position:relative;overflow:hidden}
+.vessel-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:11px;color:var(--muted);flex-wrap:wrap;gap:6px;background:var(--surface-1)}
+.stage-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#080d18;overflow:hidden}
+.stage-wrap img.stage-img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.stage-wrap canvas.overlay{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.corner{position:absolute;width:14px;height:14px;pointer-events:none;z-index:5;border-color:var(--live);border-style:solid;border-width:0}
+.corner.tl{top:6px;left:6px;border-top-width:1.5px;border-left-width:1.5px}
+.corner.tr{top:6px;right:6px;border-top-width:1.5px;border-right-width:1.5px}
+.corner.bl{bottom:6px;left:6px;border-bottom-width:1.5px;border-left-width:1.5px}
+.corner.br{bottom:6px;right:6px;border-bottom-width:1.5px;border-right-width:1.5px}
+.coord-tip{position:absolute;right:28px;bottom:26px;background:oklch(15% 0.025 265 / .88);border:1px solid var(--line);padding:4px 8px;border-radius:4px;font-family:var(--font-mono);font-size:11px;color:var(--live);pointer-events:none;z-index:6}
+.done-ribbon{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:oklch(77% 0.15 163 / .92);color:#041410;font-family:var(--font-mono);font-weight:700;font-size:12px;padding:5px 14px;border-radius:999px;display:none;z-index:8}
+
+/* KPI cells (flat hairline cells, no nested cards) */
+.kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--surface-1)}
+.kpi{padding:10px 12px;border-right:1px solid var(--line);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi-k{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.kpi-v{font-family:var(--font-mono);font-size:24px;font-weight:700;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi-sub{font-family:var(--font-mono);font-size:11px;color:var(--subtle);margin-top:2px}
+.kpi.c-cyan .kpi-v{color:var(--live)} .kpi.c-amber .kpi-v{color:var(--reaf)} .kpi.c-mint .kpi-v{color:var(--ok)} .kpi.c-red .kpi-v{color:var(--veto)}
+
+/* Scope & ledger */
+.scope-canvas{width:100%;height:210px;display:block;background:#070b14;border-radius:0 0 6px 6px;cursor:crosshair}
+.ledger-bar{display:flex;width:100%;height:22px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--bg);margin-bottom:8px}
+.ledger-seg{height:100%;transition:width .2s ease}
+.legend-row{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
+.legend-row span{display:inline-flex;align-items:center;gap:6px}
+.swatch{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+/* Feeds */
+.feed{max-height:260px;overflow-y:auto;font-family:var(--font-mono);font-size:11.5px;line-height:1.5}
+.feed-item{padding:7px 0;border-bottom:1px solid oklch(26% 0.05 266 / .5);display:flex;gap:8px;align-items:flex-start;word-break:break-word}
+.feed-t{color:var(--subtle);flex:none}
+.badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:10px;font-family:var(--font-mono);letter-spacing:.05em;border:1px solid var(--line);white-space:nowrap}
+.badge.cyan{color:var(--live);border-color:oklch(80% 0.13 212 / .35);background:oklch(80% 0.13 212 / .08)}
+.badge.mint{color:var(--ok);border-color:oklch(77% 0.15 163 / .35);background:oklch(77% 0.15 163 / .08)}
+.badge.red{color:var(--veto);border-color:oklch(71% 0.166 22 / .4);background:oklch(71% 0.166 22 / .1)}
+.badge.amber{color:var(--reaf);border-color:oklch(84% 0.16 84 / .4);background:oklch(84% 0.16 84 / .08)}
+.badge.violet{color:oklch(82% 0.11 280);border-color:oklch(70% 0.12 280 / .4)}
+
+/* Evidence ladder */
+.ladder{display:flex;flex-direction:column;gap:4px}
+.lstep{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:5px;border:1px solid transparent;color:var(--subtle)}
+.lstep .ltag{font-family:var(--font-mono);font-size:11px;font-weight:700;width:30px;flex:none}
+.lstep .ldesc{font-size:12px;line-height:1.35}
+.lstep.reached{border-color:oklch(77% 0.15 163 / .28);background:oklch(77% 0.15 163 / .07);color:var(--txt)}
+.lstep.current{border-color:var(--live);background:oklch(80% 0.13 212 / .12);color:var(--txt)}
+
+/* Replay */
+.replay-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.replay-card{text-align:left;padding:12px;border:1px solid var(--line);background:var(--surface-1);border-radius:var(--radius);cursor:pointer;color:var(--txt);min-height:88px}
+.replay-card:hover{border-color:oklch(40% 0.06 262);background:var(--surface-2)}
+.replay-card.active{border-color:var(--live);box-shadow:inset 0 0 0 1px oklch(80% 0.13 212 / .4)}
+.replay-card .rc-title{font-weight:600;font-size:13px;line-height:1.4;margin-bottom:6px}
+.replay-card .rc-meta{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line);background:var(--surface-1)}
+.transport input[type=range]{flex:1;min-width:160px}
+.ab-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ab-grid.single{grid-template-columns:1fr}
+
+/* Evidence view */
+.evi-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;align-items:start}
+.exp-list{display:flex;flex-direction:column;gap:6px}
+.exp-item{text-align:left;padding:10px 11px;border:1px solid var(--line);background:var(--surface-1);border-radius:6px;cursor:pointer;color:var(--txt);font-family:var(--font-mono);font-size:12px}
+.exp-item.active{border-color:var(--live);background:var(--surface-2);color:var(--live)}
+.table-wrap{overflow-x:auto;width:100%}
+table.data-table{border-collapse:collapse;width:100%;font-family:var(--font-mono);font-size:12px}
+table.data-table th,table.data-table td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.data-table th{color:var(--muted);font-weight:600;background:var(--surface-2);position:sticky;top:0}
+details.acc{border:1px solid var(--line);border-radius:6px;margin-bottom:8px;background:var(--surface-1)}
+details.acc summary{padding:10px 12px;cursor:pointer;font-family:var(--font-mono);font-size:12px;list-style-position:inside}
+pre.codeblk{margin:0;padding:10px 12px;border-top:1px solid var(--line);background:var(--bg);font-family:var(--font-mono);font-size:11.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;color:var(--muted)}
+.notice{border:1px solid oklch(84% 0.16 84 / .35);background:oklch(84% 0.16 84 / .06);border-radius:var(--radius);padding:12px 14px;font-size:13px;line-height:1.65;color:var(--txt);margin-bottom:12px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mini-stat{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--surface-1)}
+
+/* Mobile quick action bar */
+.mobile-quick{display:none;position:sticky;top:60px;z-index:30;background:var(--surface-1);border:1px solid var(--line);border-radius:8px;padding:8px;gap:8px;margin-bottom:10px}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(3,7,15,.78);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:90;padding:16px}
+.modal-backdrop.open{display:flex}
+.modal-box{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;max-width:560px;width:100%;max-height:88dvh;overflow:auto}
+.modal-hd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.modal-bd{padding:16px}
+
+@media (max-width:1280px){
+  .obs-grid{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"left center" "right right"}
+  .col-right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+  .replay-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:960px){
+  .obs-grid{grid-template-columns:1fr;grid-template-areas:"center" "left" "right"}
+  .col-right{display:flex}
+  .mobile-quick{display:flex}
+  .evi-layout{grid-template-columns:1fr}
+  .exp-list{flex-direction:row;flex-wrap:wrap}
+  .exp-item{flex:1 1 180px}
+  .grid-3{grid-template-columns:1fr}
+  .ab-grid{grid-template-columns:1fr}
+  .btn{min-height:44px}
+  .nav-tab{min-height:44px}
+}
+@media (max-width:520px){
+  .topbar-inner{padding:8px 10px;gap:8px}
+  .led-group{display:none}
+  .nav-tabs{margin-left:0;width:100%;justify-content:space-between}
+  .nav-tab{flex:1;padding:8px 6px;font-size:11px}
+  .shell{padding:10px 10px 24px}
+  .kpi-strip{grid-template-columns:repeat(2,1fr)}
+  .kpi:nth-child(2){border-right:0}
+  .kpi:nth-child(1),.kpi:nth-child(2){border-bottom:1px solid var(--line)}
+  .replay-cards{grid-template-columns:1fr}
+  .brand-sub{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important}
+  .ticker-track{animation:none !important;flex-wrap:wrap;white-space:normal;width:100%}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <defs><pattern id="brandHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="#22d3ee"/></pattern></defs>
+        <rect x="1" y="1" width="32" height="32" rx="6" fill="#0c1220" stroke="#1a2540"/>
+        <rect x="5" y="5" width="24" height="24" rx="3" fill="url(#brandHatch)" opacity=".55"/>
+        <circle cx="17" cy="17" r="7" fill="#0c1220" stroke="#22d3ee" stroke-width="1.6"/>
+        <circle cx="17" cy="17" r="2.2" fill="#22d3ee"/>
+      </svg>
+      <div>
+        <div class="brand-title">COROLLARY<span style="color:var(--live)">CU</span></div>
+        <div class="brand-sub">伴随放电 · 多时钟计算机操作闭环</div>
+      </div>
+    </div>
+    <div class="led-group" aria-hidden="true"><span class="led g"></span><span class="led a"></span><span class="led r"></span></div>
+    <div class="mode-badge" id="conn-badge"><span class="pulse-dot"></span><span id="conn-text">CONNECTING…</span></div>
+    <nav class="nav-tabs" aria-label="主导航">
+      <button class="nav-tab active" data-view="observatory" id="tab-observatory">观测台</button>
+      <button class="nav-tab" data-view="replay" id="tab-replay">回放剧场</button>
+      <button class="nav-tab" data-view="evidence" id="tab-evidence">实验与研究</button>
+    </nav>
+  </div>
+</header>
+
+<div class="ticker-wrap" aria-label="关键实验读数">
+  <div class="ticker-track" id="ticker-track"><span class="item">正在加载实测数据…</span></div>
+</div>
+
+<main class="shell">
+<!-- ==================== VIEW 1: OBSERVATORY ==================== -->
+<section class="view active" id="view-observatory">
+  <div class="mobile-quick">
+    <button class="btn primary" id="mq-start" style="flex:1">启动实时演示</button>
+    <button class="btn danger" id="mq-stop" style="flex:1">停止</button>
+  </div>
+  <div class="obs-grid">
+    <div class="col-left">
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">视觉层开关</span><span>RETINA</span></div>
+        <div class="panel-bd">
+          <label class="radar-check"><input type="checkbox" id="ly-cands" checked><span class="radar-ring"></span><span>候选追踪框与 cid 标签</span></label>
+          <label class="radar-check"><input type="checkbox" id="ly-remap" checked><span class="radar-ring"></span><span>运动速度与重映射向量</span></label>
+          <label class="radar-check"><input type="checkbox" id="ly-exaff" checked><span class="radar-ring"></span><span>外感受变化区 exafference</span></label>
+          <label class="radar-check"><input type="checkbox" id="ly-att" checked><span class="radar-ring"></span><span>中央凹注视候选区 attention</span></label>
+          <label class="radar-check"><input type="checkbox" id="ly-grid" checked><span class="radar-ring"></span><span>十字准星与标定网格</span></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">实时运行控制</span><span>LIVE CTRL</span></div>
+        <div class="panel-bd">
+          <div class="field">
+            <label class="lbl" for="sel-scenario">受控场景</label>
+            <select id="sel-scenario">
+              <option value="moving_target">移动目标 + 旧位置危险诱饵</option>
+              <option value="popup_scroll">自我滚动中突发外部弹窗</option>
+              <option value="delayed_ready">加载停顿陷阱（静止≠就绪）</option>
+              <option value="static_control">纯静态控制组</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="lbl" for="sel-policy">控制策略（运行时真实开关）</label>
+            <select id="sel-policy">
+              <option value="corollary_full">CorollaryCU 完整闭环</option>
+              <option value="vanilla_fixed">Vanilla 固定睡眠（关中断）</option>
+              <option value="watch_only">仅 watcher 介入（固定等待）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="lbl" for="rng-delay">注入规划思考延迟 <span class="range-val" id="val-delay">0 ms</span></label>
+            <input type="range" id="rng-delay" min="0" max="1200" step="50" value="0">
+            <div class="hint">公开注入模拟云端 VLM 推理耗时，用于直观对照慢规划在动态窗口中的“迟到”现象。0ms 为本地即时规划。</div>
+          </div>
+          <div class="btn-row" style="flex-direction:column">
+            <button class="btn primary block" id="btn-start-sim">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              启动合成桌面实时闭环
+            </button>
+            <button class="btn block" id="btn-start-browser">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+              启动真实浏览器 CDP 视频流演示
+            </button>
+            <button class="btn danger block" id="btn-stop-live" disabled>停止当前运行</button>
+          </div>
+          <div class="hint" id="live-status-hint">离线静态模式下请进入「回放剧场」观看真实录制闭环；本地启动服务后可实时运行。</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">瞬时变化文本叙事</span><span>TEXT MEMORY</span></div>
+        <div class="panel-bd">
+          <div class="feed" id="transient-feed" style="max-height:170px"><div class="hint">只把外部新变化转成带时间戳的文字记忆，不向定位器喂历史截图（避免 Clicking the Past）。</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-center">
+      <div class="panel">
+        <div class="vessel" style="border:0;border-radius:var(--radius)">
+          <div class="vessel-bar">
+            <span id="vessel-title">LIVE FIELD · 等待输入</span>
+            <span id="vessel-meta">—</span>
+          </div>
+          <div class="stage-wrap" id="stage-wrap">
+            <img class="stage-img" id="live-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 960 540'%3E%3Crect width='960' height='540' fill='%23080d18'/%3E%3Cg stroke='%231a2540' stroke-width='1'%3E%3Cpath d='M0 90H960M0 180H960M0 270H960M0 360H960M0 450H960M120 0V540M240 0V540M360 0V540M480 0V540M600 0V540M720 0V540M840 0V540'/%3E%3C/g%3E%3Cg stroke='%2322d3ee' stroke-width='1.2' fill='none' opacity='0.65'%3E%3Ccircle cx='480' cy='270' r='56'/%3E%3Ccircle cx='480' cy='270' r='110' stroke-dasharray='6 6'/%3E%3Cpath d='M420 270H540M480 210V330'/%3E%3C/g%3E%3Ctext x='480' y='420' fill='%239aa8c0' font-family='monospace' font-size='16' text-anchor='middle'%3ECOROLLARY RETINA · STANDBY%3C/text%3E%3C/svg%3E" alt="实时屏幕画面">
+            <canvas class="overlay" id="live-canvas"></canvas>
+            <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+            <div class="coord-tip" id="coord-tip">X: —  Y: —</div>
+            <div class="done-ribbon" id="done-ribbon">VERIFIED L5 · 目标达成</div>
+          </div>
+          <div class="kpi-strip">
+            <div class="kpi c-cyan"><div class="kpi-k">状态纪元 EPOCH</div><div class="kpi-v" id="kpi-epoch">0</div><div class="kpi-sub" id="kpi-seq">seq —</div></div>
+            <div class="kpi c-cyan"><div class="kpi-k">外感受 EXAFFERENCE</div><div class="kpi-v" id="kpi-ext">0.00%</div><div class="kpi-sub">未被自运动解释的残差</div></div>
+            <div class="kpi c-amber"><div class="kpi-k">自运动 REAFFERENCE</div><div class="kpi-v" id="kpi-reaf">0.00%</div><div class="kpi-sub" id="kpi-shift">平移 (0, 0) px</div></div>
+            <div class="kpi c-mint"><div class="kpi-k">快环视觉耗时</div><div class="kpi-v" id="kpi-ms">—</div><div class="kpi-sub">ms / 帧 · 纯 CPU</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">三时钟示波记录</span><span id="scope-label">OSCILLOSCOPE</span></div>
+        <canvas class="scope-canvas" id="scope-canvas"></canvas>
+        <div class="panel-bd" style="padding-top:8px;padding-bottom:8px">
+          <div class="legend-row">
+            <span><i class="swatch" style="background:var(--reaf)"></i>自运动 reafference</span>
+            <span><i class="swatch" style="background:var(--live)"></i>外感受 exafference</span>
+            <span><i class="swatch" style="background:var(--ok)"></i>已执行动作</span>
+            <span><i class="swatch" style="background:var(--veto)"></i>作废/拦截 void</span>
+            <span><i class="swatch" style="background:oklch(82% 0.11 280)"></i>状态纪元跃迁</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">墙钟时间账本</span><span>WALL-CLOCK LEDGER</span></div>
+        <div class="panel-bd">
+          <div class="ledger-bar" id="ledger-bar"></div>
+          <div class="legend-row" id="ledger-legend"></div>
+          <div class="grid-3" style="margin-top:10px">
+            <div class="mini-stat"><div class="kpi-k">规划器调用</div><div class="kpi-v" id="cnt-planner" style="font-size:20px">0</div></div>
+            <div class="mini-stat"><div class="kpi-k">作废 / 陈旧拦截</div><div class="kpi-v" id="cnt-void" style="font-size:20px;color:var(--veto)">0</div></div>
+            <div class="mini-stat"><div class="kpi-k">坐标重绑定</div><div class="kpi-v" id="cnt-rebind" style="font-size:20px;color:var(--ok)">0</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">证据阶梯 L1–L5</span><span id="ev-top-badge" class="badge cyan">L0 NONE</span></div>
+        <div class="panel-bd">
+          <div class="ladder" id="ev-ladder">
+            <div class="lstep" data-ev="1"><span class="ltag">L1</span><span class="ldesc">输入事件已派发（动作派发 ≠ 成功）</span></div>
+            <div class="lstep" data-ev="2"><span class="ltag">L2</span><span class="ldesc">接口已确认（驱动/协议应答）</span></div>
+            <div class="lstep" data-ev="3"><span class="ltag">L3</span><span class="ldesc">局部可观察效应（焦点/像素变化）</span></div>
+            <div class="lstep" data-ev="4"><span class="ltag">L4</span><span class="ldesc">目标后置条件验证通过</span></div>
+            <div class="lstep" data-ev="5"><span class="ltag">L5</span><span class="ldesc">业务结果验证器确认（独立于模型自述）</span></div>
+          </div>
+          <div class="hint" id="last-action-reason">最近一次动作验证说明：—</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">干预与事件流</span><span>LIVE TRACE</span></div>
+        <div class="panel-bd" style="padding-bottom:8px">
+          <div class="btn-row" id="feed-filter" style="margin-bottom:8px">
+            <button class="btn active-f" data-f="all" style="min-height:32px;padding:4px 9px">全部</button>
+            <button class="btn" data-f="action" style="min-height:32px;padding:4px 9px">动作</button>
+            <button class="btn" data-f="guard" style="min-height:32px;padding:4px 9px">拦截/守卫</button>
+          </div>
+          <div class="feed" id="event-feed"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">风险审批与令牌门</span><span>GATE</span></div>
+        <div class="panel-bd">
+          <div id="pending-approvals-box"><div class="hint" style="margin-bottom:10px">当前没有等待人工批准的高风险动作。真实运行时遇到外部写入/不可逆动作会在此挂起 asyncio Future 等待决定。</div></div>
+          <div class="hairline-top" style="padding-top:10px">
+            <div style="font-size:12px;font-weight:600;margin-bottom:8px">哈希绑定令牌实验（改动 1 像素即失效）</div>
+            <div class="btn-row" style="margin-bottom:8px">
+              <label style="flex:1;font-size:12px;color:var(--muted)">点击 x<input type="number" id="tok-x" value="640" style="margin-top:4px"></label>
+              <label style="flex:1;font-size:12px;color:var(--muted)">按钮文字<input type="text" id="tok-label" value="Delete item" style="margin-top:4px"></label>
+            </div>
+            <div class="btn-row">
+              <button class="btn ok-btn" id="btn-tok-issue" style="flex:1">签发并核验令牌</button>
+              <button class="btn danger" id="btn-tok-tamper" style="flex:1">篡改 x + 1px</button>
+            </div>
+            <pre class="codeblk" id="tok-out" style="margin-top:8px;border:1px solid var(--line);border-radius:6px">尚未运行令牌验证</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== VIEW 2: REPLAY THEATER ==================== -->
+<section class="view" id="view-replay">
+  <div class="panel" style="margin-bottom:12px">
+    <div class="panel-hd"><span class="zh">真实运行回放库</span><span>RECORDED TRACES · 非脚本动画</span></div>
+    <div class="panel-bd">
+      <div class="hint" style="margin-bottom:10px">下方每次回放都是 CorollaryRuntime 在预指定种子上真实执行时录下的 RGB 帧、候选追踪、Corollary 信号与事件流。种子预先固定，未按结果好坏筛选。</div>
+      <div class="replay-cards" id="replay-cards"></div>
+      <div class="btn-row" style="align-items:center">
+        <button class="btn ok-btn" id="btn-ab-compare">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/></svg>
+          同种子 A/B 并排对比（移动目标完整版 vs 固定睡眠基线）
+        </button>
+        <span class="hint" id="replay-source-note" style="margin:0"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="ab-grid" id="ab-grid">
+    <div class="panel" id="replay-pane-a">
+      <div class="panel-hd"><span class="zh" id="rp-a-title">回放 A</span><span id="rp-a-badge" class="badge cyan">READY</span></div>
+      <div class="vessel" style="border:0;border-radius:0">
+        <div class="stage-wrap">
+          <img class="stage-img" id="rp-img-a" alt="回放画面 A">
+          <canvas class="overlay" id="rp-canvas-a"></canvas>
+          <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+          <div class="done-ribbon" id="rp-ribbon-a">已完成</div>
+        </div>
+      </div>
+      <div class="panel-bd" id="rp-a-stats" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">—</div>
+    </div>
+    <div class="panel" id="replay-pane-b" style="display:none">
+      <div class="panel-hd"><span class="zh" id="rp-b-title">回放 B（基线）</span><span id="rp-b-badge" class="badge amber">BASELINE</span></div>
+      <div class="vessel" style="border:0;border-radius:0">
+        <div class="stage-wrap">
+          <img class="stage-img" id="rp-img-b" alt="回放画面 B">
+          <canvas class="overlay" id="rp-canvas-b"></canvas>
+          <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+          <div class="done-ribbon" id="rp-ribbon-b">已完成</div>
+        </div>
+      </div>
+      <div class="panel-bd" id="rp-b-stats" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">—</div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="transport">
+      <button class="btn primary" id="btn-rp-play" style="min-width:96px">播放</button>
+      <select id="sel-rp-speed" style="width:84px" aria-label="回放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <input type="range" id="rng-rp-time" min="0" max="1000" value="0" aria-label="回放时间轴">
+      <span class="hint" id="rp-time-text" style="font-family:var(--font-mono);font-size:12px;color:var(--live);margin:0;min-width:135px;text-align:right">0.00s / 0.00s</span>
+    </div>
+    <div class="panel-bd hairline-top">
+      <canvas class="scope-canvas" id="rp-scope" style="height:190px;border:1px solid var(--line);border-radius:6px"></canvas>
+      <div class="hint" style="margin-top:6px">点击示波图任意位置可跳转到对应时刻。下方彩色标记对应真实记录事件。</div>
+      <div class="btn-row" id="rp-event-chips" style="margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== VIEW 3: EVIDENCE & RESEARCH ==================== -->
+<section class="view" id="view-evidence">
+  <div class="notice">
+    <b>证据边界与诚实声明（先读这里）</b><br>
+    1. 本沙箱为 <b>2 CPU 核 / 4GB RAM / 无 GPU</b>；内置网关密钥实测访问云端模型 <code>/chat/completions</code> 与 <code>/messages</code> 均返回 HTTP 403，因此<b>不伪造任何云端前沿模型成绩</b>。<br>
+    2. 所有真实模型结果均来自本地运行的开源权重 <b>Qwen3-VL-2B-Instruct（Q4_K_M GGUF，SHA256 089d75c5…）</b> 在 llama.cpp b13732 CPU 上的实测，以及未修改的 AOI / NightWatch 基准环境。夜巡（NightWatch）论文中的 0.8B 训练版 watcher 跑在 L40S GPU 上，本机未运行该权重，本地 NightWatch 基线对应其开源的 <code>pixel_rules</code> 消融控制器；引用论文的 0.8B 数字均单独标为“文献值”。<br>
+    3. 采用意向性分析（ITT）分母：模型报错、解析失败、超时均计入分母，从不剔除。预注册文件与修订记录 SHA256 见下方溯源卡。
+  </div>
+  <div class="grid-3" style="margin-bottom:12px" id="provenance-cards"></div>
+
+  <div class="evi-layout">
+    <div>
+      <div class="panel">
+        <div class="panel-hd"><span class="zh">实验数据集</span><span>SUITES</span></div>
+        <div class="panel-bd">
+          <div class="exp-list" id="exp-list"></div>
+          <div class="hint" id="exp-count-hint" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><span class="zh" id="evi-exp-title">实验详情</span><span id="evi-exp-tag">METRICS</span></div>
+      <div class="panel-bd" id="evi-exp-body"><div class="hint">选择一个实验查看图表、统计检验与原始审计数据。</div></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:12px">
+    <div class="panel-hd"><span class="zh">神经科学 → 工程机制映射与关键文献</span><span>PRIOR ART & REFERENCES</span></div>
+    <div class="panel-bd table-wrap">
+      <table class="data-table">
+        <thead><tr><th>生物机制（证据等级：经典综述/实验）</th><th>CorollaryCU 工程实现</th><th>与最接近工作的差异</th><th>来源</th></tr></thead>
+        <tbody>
+          <tr><td>Corollary discharge / efference copy：动作指令发出前向感觉系统发送副本，区分 reafference 与 exafference</td><td><code>CorollaryEngine</code>：滚动/拖动 motor event 触发模板空间重映射 + 瓦片位移后像素残差核验，仅在有内部运动先验时扣除自我平移</td><td>NightWatch 只看像素变化但把动作文本交给 0.8B 模型；AOI 无动作副本；我们无内部 motor prior 时绝不对齐外部平移</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2556215/" target="_blank" rel="noopener">Wurtz 2008</a> · <a href="https://www.jneurosci.org/content/36/1/31" target="_blank" rel="noopener">Cavanaugh 2016</a></td></tr>
+          <tr><td>LIP/FEF/SC 空间重映射：眼动前后把注意位置按运动向量迁移以维持空间恒定</td><td><code>CandidateTracker.remap</code> 按匹配模板中值位移平移候选框并更新追踪 ID，然后在最新帧 OCR 复核</td><td>NightWatch 的固定坐标 patch void 会因滚动本身误判目标失效</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3030834/" target="_blank" rel="noopener">Hall &amp; Colby 2011</a></td></tr>
+          <tr><td>上丘定向反射 + 扫视抑制（抑制运动模糊但保留新刺激定向）</td><td>快环只向慢规划器发送 <code>orienting_reflex</code> 中断；非新异外感受微动不打断在途推理</td><td>像素规则基线对自我滚动产生大量误中断（EXP-D1 量化）</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3820016/" target="_blank" rel="noopener">Superior Colliculus &amp; Attention</a></td></tr>
+          <tr><td>大脑陈述性叙事记忆与空间位置感分工</td><td><b>Decoupled Grounding</b>：规划器用历史叙事/文本记忆决定做什么；定位器签名上拿不到历史截图，只用当前帧决定点哪里</td><td>直接回应 Clicking the Past（历史截图前置把点击拉向旧位置）；AOI 把 keyframes 与当前图一起塞给同一模型</td><td><a href="https://arxiv.org/abs/2612.33907" target="_blank" rel="noopener">Clicking the Past 2612.33907</a></td></tr>
+          <tr><td>基底节动作组块化（序列自动习成整体，前置/后置验证后程序化）</td><td><code>SkillLibrary</code>：仅 L4/L5 验证成功轨迹可晋升为 habit，连续失败自动隔离吊销</td><td>AAPT 论文把“子树晋升长期记忆与吊销”列为未实现扩展；我们实现了晋升/吊销门并单测</td><td><a href="https://pubmed.ncbi.nlm.nih.gov/9753592/" target="_blank" rel="noopener">Graybiel 1998</a> · <a href="https://arxiv.org/html/2607.28399v1" target="_blank" rel="noopener">AAPT 2607.28399</a></td></tr>
+          <tr><td>小脑前向模型：预测运动感觉后果，误差信号触发校正</td><td>速度 α-β 追踪 + 火控时刻前向预测 + 局部 patch 一致性守卫；预期不符立即作废并重规划</td><td>AAPT 明确承认未实现 fire-time 坐标参数绑定；我们用实时轨迹在发射前最后一刻取坐标（EXP-D3）</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8082178/" target="_blank" rel="noopener">Forward Model Review</a> · <a href="https://arxiv.org/html/2607.28399v1" target="_blank" rel="noopener">AAPT 限制节</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Live approval modal -->
+<div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div class="modal-hd"><span id="modal-title">高风险动作审批</span><button class="btn" id="modal-close" style="min-height:32px;padding:4px 10px">关闭</button></div>
+    <div class="modal-bd" id="modal-body"></div>
+  </div>
+</div>
+<script id="embedded-data" type="application/json"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtPct = (x, d=1) => (Number(x || 0) * 100).toFixed(d) + '%';
+const fmtNum = (x, d=1) => Number(x || 0).toFixed(d);
+
+// Pure-JS SHA-256 fallback (works offline on file:// without crypto.subtle)
+function sha256hex(ascii) {
+  function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+  const mathPow = Math.pow, maxWord = mathPow(2, 32);
+  let result = '', words = [], asciiBitLength = ascii.length * 8;
+  const hash = sha256hex.h = sha256hex.h || [];
+  const k = sha256hex.k = sha256hex.k || [];
+  let primeCounter = k.length, isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += '\x80';
+  while (ascii.length % 64 - 56) ascii += '\x00';
+  for (let i = 0; i < ascii.length; i++) {
+    const j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((asciiBitLength / maxWord) | 0);
+  words[words.length] = (asciiBitLength);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash.slice(0, 8);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = hash[0], e = hash[4];
+      const temp1 = hash[7]
+        + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25))
+        + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i]
+        + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      const temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash.pop();
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+const COL = { cyan:'#22d3ee', mint:'#34d399', amber:'#fbbf24', red:'#f87171', violet:'#8a8bd8', line:'#1a2540', muted:'#9aa8c0', bg:'#070b14' };
+const S = {
+  online: false, data: {benchmarks:{}, replays:[]},
+  liveState: null, lastSummaryKey: '',
+  feedFilter: 'all',
+  replayIdx: 0, abMode: false, playing: false, playSpeed: 1, playT: 0, lastTick: 0,
+  hover: null, currentExp: null,
+  _imgCacheA: '', _imgCacheB: '', _liveImgTs: 0, _modalHash: '',
+};
+
+// ---------------- Provenance & ticker ----------------
+function shortHash(h) { return h ? String(h).slice(0, 14) + '…' : '—'; }
+function buildTicker() {
+  const b = S.data.benchmarks || {};
+  const items = [];
+  const d2 = b['exp_d2_settle_clean'];
+  if (d2 && d2.arms && d2.arms.corollary_postcondition_settle) {
+    const c = d2.arms.corollary_postcondition_settle, f = d2.arms.fixed_sleep;
+    items.push(`EXP-D2 后置条件收敛（N=${c.premature.n}）：提前观察率 <b>${fmtPct(c.premature.rate)}</b> vs 固定1秒睡眠 <b>${fmtPct(f.premature.rate)}</b>`);
+    items.push(`平均过冲 <b>${c.mean_overshoot_ms.toFixed(1)}ms</b> vs 固定睡眠 <b>${f.mean_overshoot_ms.toFixed(1)}ms</b>`);
+  }
+  items.push('原理：<b>历史/叙事决定做什么，当前帧决定点哪里</b>（避免 Clicking the Past）');
+  items.push('Qwen3-VL-2B 本地实测：原生 <b>input_video</b> 相比 8 张独立图片输入 prompt token 减少约 <b>3.7×</b>，但末批采样存在时间戳滞后');
+  items.push('安全边界：动作审批令牌绑定规范化动作哈希——<b>坐标改动 1px 即拒绝复用</b>');
+  if (b['exp_d3_firetime_constant']) {
+    const a = b['exp_d3_firetime_constant'].arms.corollary_live_track_predict_guard;
+    if (a) items.push(`EXP-D3 火控时刻实时轨迹预测（恒速 N=${a.hit.n}）：点击命中率 <b>${fmtPct(a.hit.rate)}</b>`);
+  }
+  const html = items.map(t => `<span class="item"><span style="color:var(--live)">◆</span> ${t}</span>`).join('');
+  $('ticker-track').innerHTML = html + html; // duplicate for seamless marquee
+}
+
+function renderProvenance() {
+  const d = S.data || {};
+  const preregShort = (d.prereg_sha256 || '').slice(0, 16) + '…';
+  $('provenance-cards').innerHTML = `
+    <div class="mini-stat"><div class="kpi-k">模型与推理栈</div><div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;line-height:1.6">Qwen3-VL-2B Q4_K_M<br>SHA256: 089d75c52f4b7ffc…<br>llama.cpp b13732 (c75707e2)</div></div>
+    <div class="mini-stat"><div class="kpi-k">预注册与外部基准 Pin</div><div style="font-family:var(--font-mono);font-size:12px;margin-top:6px;line-height:1.6">Prereg SHA256: ${esc(preregShort)}<br>AOI: 5ee56cee (MIT / CC BY 4.0)<br>NightWatch: 60e47da9 (Apache-2.0)</div></div>
+    <div class="mini-stat"><div class="kpi-k">交付工程与外部链接</div><div style="font-size:13px;margin-top:6px;line-height:1.7">${esc((S.data && S.data.test_count) || 50)} 项自动化测试全绿（含防诱饵回归）<br><a href="https://github.com/tian-tian-git/CorollaryCU" target="_blank" rel="noopener">GitHub 仓库 ↗</a> · <a href="https://github.com/tian-tian-git/CorollaryCU/blob/main/docs/RESEARCH_ZH.md" target="_blank" rel="noopener">深度调研报告 ↗</a></div></div>`;
+}
+
+// ---------------- Overlay canvas drawing ----------------
+function fitCanvas(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(10, Math.floor(c.clientWidth)), h = Math.max(10, Math.floor(c.clientHeight));
+  if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
+    c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function drawOverlay(canvas, frameW, frameH, opts) {
+  const { ctx, w, h } = fitCanvas(canvas);
+  const sx = w / (frameW || w), sy = h / (frameH || h);
+  const layers = S.layers || {cands:true, remap:true, exaff:true, att:true, grid:true};
+  // Subtle calibration grid + crosshair
+  if (layers.grid) {
+    ctx.strokeStyle = 'rgba(34,211,238,0.11)'; ctx.lineWidth = 0.75;
+    ctx.setLineDash([]);
+    for (let i = 1; i < 10; i++) {
+      const x = (w * i) / 10, y = (h * i) / 10;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+    ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  }
+  // Exafference boxes (external change)
+  if (layers.exaff && opts.exBoxes) {
+    opts.exBoxes.forEach((b, i) => {
+      const x = b[0] * sx, y = b[1] * sy, bw = (b[2] - b[0]) * sx, bh = (b[3] - b[1]) * sy;
+      ctx.fillStyle = 'rgba(34,211,238,0.09)';
+      ctx.fillRect(x, y, bw, bh);
+      ctx.strokeStyle = i === 0 ? COL.cyan : 'rgba(34,211,238,0.65)';
+      ctx.lineWidth = i === 0 ? 1.8 : 1.1; ctx.setLineDash([]);
+      ctx.strokeRect(x, y, bw, bh);
+    });
+  }
+  // Attention boxes
+  if (layers.att && opts.attBoxes) {
+    ctx.strokeStyle = 'rgba(250,191,36,0.85)'; ctx.lineWidth = 1.1; ctx.setLineDash([5, 4]);
+    opts.attBoxes.forEach(b => {
+      ctx.strokeRect(b[0] * sx, b[1] * sy, (b[2] - b[0]) * sx, (b[3] - b[1]) * sy);
+    });
+    ctx.setLineDash([]);
+  }
+  // Candidates + velocity vectors
+  if (layers.cands && opts.cands) {
+    opts.cands.forEach((c) => {
+      const b = c.bbox;
+      const x = b[0] * sx, y = b[1] * sy, bw = (b[2] - b[0]) * sx, bh = (b[3] - b[1]) * sy;
+      if (bw < 3 || bh < 3) return;
+      ctx.strokeStyle = c.source === 'dom' ? COL.mint : 'rgba(154,168,192,0.75)';
+      ctx.lineWidth = 1; ctx.strokeRect(x, y, bw, bh);
+      const tag = String(c.cid || '') + (c.label ? ' ' + c.label.slice(0, 10) : '');
+      if (tag && bw > 26) {
+        ctx.font = '10px ui-monospace, Menlo, monospace';
+        const tw = Math.min(bw + 40, ctx.measureText(tag).width + 6);
+        const inside = bh >= 20;
+        const ty = inside ? (y + 1) : Math.max(0, y - 14);
+        ctx.fillStyle = 'rgba(6,12,24,0.88)'; ctx.fillRect(x + 1, ty, tw, 13);
+        ctx.fillStyle = COL.cyan; ctx.fillText(tag, x + 4, ty + 10, Math.max(20, Math.min(tw - 4, 200)));
+      }
+      if (layers.remap && (Math.abs(c.vx || 0) > 25 || Math.abs(c.vy || 0) > 25)) {
+        const cx = x + bw / 2, cy = y + bh / 2;
+        const dx = (c.vx || 0) * 0.22 * sx, dy = (c.vy || 0) * 0.22 * sy;
+        ctx.strokeStyle = COL.amber; ctx.lineWidth = 1.6; ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(cx + dx, cy + dy); ctx.stroke();
+        ctx.fillStyle = COL.amber; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+  // Mouse crosshair reticle
+  if (S.hover && S.hover.canvas === canvas) {
+    ctx.strokeStyle = 'rgba(52,211,153,0.85)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(S.hover.x, 0); ctx.lineTo(S.hover.x, h); ctx.moveTo(0, S.hover.y); ctx.lineTo(S.hover.x, S.hover.y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeRect(S.hover.x - 8, S.hover.y - 8, 16, 16);
+  }
+}
+
+function drawScope(canvas, points, events, tStart, tEnd, cursorMs) {
+  const { ctx, w, h } = fitCanvas(canvas);
+  ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, w, h);
+  const span = Math.max(1, tEnd - tStart);
+  const X = (t) => ((t - tStart) / span) * (w - 44) + 34;
+  // Grid & lane dividers
+  ctx.strokeStyle = 'rgba(26,37,64,0.9)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const x = 34 + (w - 44) * (i / 5);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    ctx.fillStyle = COL.muted; ctx.font = '10px ui-monospace, monospace';
+    ctx.fillText(((tStart + span * i / 5) / 1000).toFixed(1) + 's', x - 12, h - 5);
+  }
+  ctx.strokeStyle = COL.line;
+  [h * 0.50, h * 0.77].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); });
+  if (!points || points.length < 2) {
+    ctx.fillStyle = COL.muted; ctx.font = '12px ui-monospace, monospace'; ctx.fillText('等待感知信号样本…', 44, h * 0.3);
+    return;
+  }
+  const maxY = Math.max(0.04, ...points.map(p => Math.max(p.reaf || 0, p.ext || 0)));
+  // Lane 0: reafference area + exafference line
+  ctx.beginPath();
+  points.forEach((p, i) => { const x = X(p.t_ms != null ? p.t_ms : p.t), y = 6 + (h * 0.46) * (1 - Math.min(1, (p.reaf || 0) / maxY)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = COL.amber; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.beginPath();
+  points.forEach((p, i) => { const x = X(p.t_ms != null ? p.t_ms : p.t), y = 6 + (h * 0.46) * (1 - Math.min(1, (p.ext || 0) / maxY)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = COL.cyan; ctx.lineWidth = 1.6; ctx.stroke();
+  // Orienting ticks
+  ctx.strokeStyle = COL.amber; ctx.lineWidth = 1;
+  points.filter(p => p.orient).forEach(p => { const x = X(p.t_ms != null ? p.t_ms : p.t); ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x, h * 0.5 - 2); ctx.stroke(); });
+  // Lane 1: event raster
+  const laneY = h * 0.63;
+  (events || []).forEach(ev => {
+    const t = ev.t_ms != null ? ev.t_ms : ev.t;
+    if (t == null || t < tStart || t > tEnd) return;
+    const x = X(t), k = ev.kind || '';
+    if (k.includes('void') || k.includes('abort') || k.includes('interrupt')) {
+      ctx.strokeStyle = COL.red; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 4, laneY - 6); ctx.lineTo(x + 4, laneY + 6); ctx.moveTo(x + 4, laneY - 6); ctx.lineTo(x - 4, laneY + 6); ctx.stroke();
+    } else if (k.includes('grounding')) {
+      ctx.fillStyle = COL.cyan; ctx.beginPath(); ctx.arc(x, laneY, 3.5, 0, Math.PI * 2); ctx.fill();
+    } else if (k.includes('action') || k.includes('skill')) {
+      ctx.strokeStyle = COL.mint; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x, laneY - 8); ctx.lineTo(x, laneY + 8); ctx.stroke();
+    }
+  });
+  // Lane 2: epoch step line
+  ctx.strokeStyle = COL.violet; ctx.lineWidth = 1.5; ctx.beginPath();
+  points.forEach((p, i) => {
+    const x = X(p.t_ms != null ? p.t_ms : p.t), maxEp = Math.max(1, points[points.length - 1].epoch || 1);
+    const y = h * 0.78 + (h * 0.15) * (1 - ((p.epoch || 0) / maxEp));
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+  if (cursorMs != null) {
+    const cx = X(cursorMs);
+    ctx.strokeStyle = COL.mint; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+  }
+}
+
+function renderLedger(ledger) {
+  ledger = ledger || {};
+  const segs = [
+    ['慢规划推理', 'model_total_ms', COL.violet],
+    ['事件驱动等待', 'event_wait_ms', COL.cyan],
+    ['固定睡眠', 'fixed_sleep_ms', COL.amber],
+    ['丢弃的推理', 'discarded_model_ms', COL.red],
+    ['派发动作', 'dispatch_ms', COL.mint],
+  ];
+  const tot = Math.max(1, segs.reduce((s, x) => s + Number(ledger[x[1]] || 0), 0));
+  $('ledger-bar').innerHTML = segs.map(s => {
+    const v = Number(ledger[s[1]] || 0);
+    return `<div class="ledger-seg" style="width:${(v / tot * 100).toFixed(2)}%;background:${s[2]}" title="${s[0]}: ${v.toFixed(0)}ms"></div>`;
+  }).join('');
+  $('ledger-legend').innerHTML = segs.map(s => `<span><i class="swatch" style="background:${s[2]}"></i>${s[0]} ${(Number(ledger[s[1]] || 0) / 1000).toFixed(2)}s</span>`).join('') + `<span style="margin-left:auto;color:var(--txt)">总墙钟 ${(Number(ledger.total_wall_ms || 0) / 1000).toFixed(2)}s</span>`;
+}
+
+// ---------------- Fetch & Router ----------------
+async function fetchJson(url, opts = {}, timeoutMs = 2500) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, Object.assign({}, opts, {signal: ctrl.signal}));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  if (name === 'replay') { renderReplayCards(); renderReplayAll(); }
+  if (name === 'evidence') { renderExpList(); }
+}
+
+// ---------------- Live state polling ----------------
+function updateLiveUI() {
+  const st = S.liveState;
+  if (!st) return;
+  const r = st.runtime || {};
+  const active = st.mode === 'live_sim' || st.mode === 'live_browser';
+  $('btn-stop-live').disabled = !(S.online && active);
+  $('btn-start-sim').disabled = !S.online;
+  $('btn-start-browser').disabled = !S.online;
+  $('mq-start').disabled = !S.online;
+  $('mq-stop').disabled = !(S.online && active);
+
+  if (!active && !(r.width)) { drawOverlay($('live-canvas'), 1, 1, {cands:[], exBoxes:[], attBoxes:[]}); }
+  if (active) {
+    $('live-status-hint').textContent = `正在运行：${st.scenario} · 策略 ${st.policy_mode} · 规划延迟 ${st.planner_delay_ms}ms。画面来自真实捕获帧，叠加层实时绘制。`;
+    const now = Date.now();
+    if (now - S._liveImgTs > 220) {
+      S._liveImgTs = now;
+      $('live-img').src = '/api/frame.jpg?t=' + now;
+    }
+    $('done-ribbon').style.display = 'none';
+  } else {
+    $('live-status-hint').textContent = S.online
+      ? '后端在线且空闲。点击「启动合成桌面实时闭环」或「启动真实浏览器 CDP 视频流演示」。'
+      : '当前为离线静态模式（后端未连接）：实时启停按钮已禁用并说明原因；请使用「回放剧场」观看 4 段真实录制闭环，或使用回放中的令牌演示。';
+  }
+  $('vessel-title').textContent = active ? `LIVE FIELD · ${st.scenario.toUpperCase()} (${st.mode === 'live_browser' ? 'CDP VIDEO' : 'SIM RGB'})` : (r.last_seq ? `SNAPSHOT · 上次运行末帧快照 (seq=${r.last_seq})` : 'LIVE FIELD · 空闲待命');
+  $('vessel-meta').textContent = `seq=${r.last_seq || 0} · ${r.width || 0}×${r.height || 0}`;
+
+  const sg = r.signal || {};
+  $('kpi-epoch').textContent = sg.epoch || 0;
+  $('kpi-seq').textContent = `seq ${r.last_seq || 0}`;
+  $('kpi-ext').textContent = fmtPct(sg.exafference_frac || 0, 2);
+  $('kpi-reaf').textContent = fmtPct(sg.reafferent_frac || 0, 2);
+  $('kpi-shift').textContent = `平移 (${(sg.global_shift_px || [0,0])[0].toFixed(0)}, ${(sg.global_shift_px || [0,0])[1].toFixed(0)}) px`;
+  $('kpi-ms').textContent = sg.processing_ms != null ? Number(sg.processing_ms).toFixed(1) : '—';
+
+  if (r.width) {
+    drawOverlay($('live-canvas'), r.width, r.height, {
+      cands: r.candidates || [], exBoxes: sg.exafference_boxes || [], attBoxes: sg.attention_boxes || [],
+    });
+  }
+  // Scope from fast_trace (t is wall ms)
+  const ft = r.fast_trace || [];
+  let pts = [];
+  if (ft.length) {
+    const tEnd = ft[ft.length - 1].t, tStart = tEnd - 8000;
+    pts = ft.filter(x => x.t >= tStart).map(x => ({t_ms: x.t, ext: x.ext, reaf: x.reaf, orient: x.orient, epoch: x.epoch}));
+    drawScope($('scope-canvas'), pts, [], tStart, tEnd, tEnd);
+  }
+  renderLedger(r.ledger || {});
+  const cts = r.counts || {};
+  $('cnt-planner').textContent = cts.planner_calls || 0;
+  $('cnt-void').textContent = (cts.stale_aborts || 0) + (cts.guard_aborts || 0);
+  $('cnt-rebind').textContent = cts.rebound_actions || 0;
+
+  // Transient text narration feed
+  const tl = r.transient_timeline || [];
+  $('transient-feed').innerHTML = tl.length ? tl.slice().reverse().map(t => `<div class="feed-item"><span style="color:var(--live)">•</span><span>${esc(t)}</span></div>`).join('') : '<div class="hint">外部新变化区域经局部 OCR 转成文字记忆后出现在这里。</div>';
+
+  // Events feed from recent_events + trace-like objects
+  const evs = (st.recent_events || []).map(ev => ev).concat([]);
+  renderEventFeed(evs);
+
+  // Pending approvals
+  const pend = r.pending_approvals || [];
+  const box = $('pending-approvals-box');
+  if (pend.length) {
+    box.innerHTML = pend.map(p => `
+      <div style="border:1px solid var(--veto);border-radius:6px;padding:10px;margin-bottom:10px;background:oklch(71% 0.166 22 / .07)">
+        <div style="font-size:12px;font-weight:700;color:var(--veto);margin-bottom:6px">需要人工批准 · ${esc(p.action.kind)}</div>
+        ${p.preview ? `<img src="data:image/jpeg;base64,${p.preview}" style="width:100%;border-radius:4px;margin-bottom:6px" alt="待审批屏幕截图">` : ''}
+        <pre class="codeblk" style="border:1px solid var(--line);border-radius:4px;margin-bottom:8px">${esc(JSON.stringify(p.action))}</pre>
+        <div class="btn-row">
+          <button class="btn ok-btn" data-ap-h="${esc(p.action_hash)}" data-ap-v="1" style="flex:1">一次性批准</button>
+          <button class="btn danger" data-ap-h="${esc(p.action_hash)}" data-ap-v="0" style="flex:1">拒绝</button>
+        </div>
+      </div>`).join('');
+    box.querySelectorAll('[data-ap-h]').forEach(b => b.onclick = () => submitApproval(b.dataset.apH, b.dataset.apV === '1'));
+    const first = pend[0];
+    if (S._modalHash !== first.action_hash) {
+      S._modalHash = first.action_hash;
+      openApprovalModal(first);
+    }
+  } else {
+    box.innerHTML = '<div class="hint" style="margin-bottom:10px">当前没有等待人工批准的高风险动作。真实运行时遇到外部写入/不可逆动作会在此挂起 asyncio Future 等待决定。</div>';
+  }
+
+  // Last summary ribbon when idle after a completed run
+  const sum = st.last_summary;
+  if (!active && sum) {
+    $('done-ribbon').style.display = 'block';
+    $('done-ribbon').textContent = `本次运行：${sum.status} · 最高证据 ${sum.max_evidence || '—'}`;
+    $('done-ribbon').style.background = sum.success ? 'oklch(77% 0.15 163 / .92)' : 'oklch(84% 0.16 84 / .92)';
+  }
+}
+
+function renderEventFeed(evs) {
+  const f = S.feedFilter;
+  const filtered = evs.filter(e => {
+    const k = e.kind || '';
+    if (f === 'action') return /action_executed|decoupled_grounding|contingency_action|run_finished/.test(k);
+    if (f === 'guard') return /void|interrupt|orienting_reflex|approval/.test(k);
+    return true;
+  }).slice(-40).reverse();
+  $('event-feed').innerHTML = filtered.length ? filtered.map(e => {
+    const k = e.kind || '';
+    const cls = /void|interrupt|abort/.test(k) ? 'red' : (/approval/.test(k) ? 'amber' : (/action|grounding|run_finished/.test(k) ? 'mint' : 'cyan'));
+    let txt = '';
+    if (k === 'step_begin') txt = `进入第 ${(e.step || 0) + 1} 轮感知-规划循环`;
+    else if (k === 'planner_interrupted') txt = `慢规划被定向反射中断，作废约 ${e.wasted_ms || '—'} ms`;
+    else if (k === 'orienting_reflex') txt = '外感受突增触发上丘式定向反射';
+    else if (k === 'action_executed') txt = `执行 ${(e.action && e.action.kind) || 'action'} → ${e.evidence || ''} (${e.status || ''})`;
+    else if (k === 'void' || k === 'action_voided') txt = `发射前守卫作废：${e.reason || ''}`;
+    else if (k === 'decoupled_grounding') txt = `当前帧定位 "${e.target || ''}" → ${e.method || ''}`;
+    else if (k === 'run_finished') { const sm = e.summary || e; txt = `本轮结束：${sm.status || ''} (${sm.success ? '成功' : '未达成'})`; }
+    else if (k === 'approval_requested') txt = `等待人工审批：${e.reason || ''}`;
+    else txt = String(e.reason || e.status || e.target || '').slice(0, 80) || k;
+    return `<div class="feed-item"><span class="badge ${cls}">${esc(k.slice(0, 16))}</span><span style="flex:1">${esc(String(txt).slice(0, 100))}</span></div>`;
+  }).join('') : '<div class="hint">事件流将在运行时实时更新。</div>';
+}
+
+function openApprovalModal(p) {
+  $('modal-body').innerHTML = `
+    <p style="font-size:13px;color:var(--muted)">原因：${esc(p.reason)}</p>
+    ${p.preview ? `<img src="data:image/jpeg;base64,${p.preview}" style="width:100%;border-radius:6px;border:1px solid var(--line);margin-bottom:10px" alt="当前屏幕">` : ''}
+    <pre class="codeblk" style="border:1px solid var(--line);border-radius:6px;margin-bottom:12px">${esc(JSON.stringify(p.action, null, 2))}</pre>
+    <div class="btn-row">
+      <button class="btn ok-btn" id="modal-ap-ok" style="flex:1">批准此动作（一次性令牌）</button>
+      <button class="btn danger" id="modal-ap-no" style="flex:1">拒绝执行</button>
+    </div>`;
+  $('modal-backdrop').classList.add('open');
+  $('modal-ap-ok').onclick = () => { submitApproval(p.action_hash, true); closeModal(); };
+  $('modal-ap-no').onclick = () => { submitApproval(p.action_hash, false); closeModal(); };
+  $('modal-ap-ok').focus();
+}
+function closeModal() { $('modal-backdrop').classList.remove('open'); }
+
+async function submitApproval(h, val) {
+  try {
+    await fetchJson('/api/approvals/' + encodeURIComponent(h), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({approve:val})});
+    closeModal();
+  } catch (e) { console.warn('approval post failed', e); }
+}
+
+async function startSimDemo() {
+  if (!S.online) return;
+  const btn = $('btn-start-sim'); btn.disabled = true;
+  try {
+    await fetchJson('/api/demo/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      scenario: $('sel-scenario').value, policy_mode: $('sel-policy').value, planner_delay_ms: Number($('rng-delay').value || 0),
+    })}, 10000);
+    switchView('observatory');
+  } catch (e) {
+    $('live-status-hint').textContent = '启动失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+async function startBrowserDemo() {
+  if (!S.online) return;
+  const btn = $('btn-start-browser'); btn.disabled = true;
+  $('live-status-hint').textContent = '正在启动本地 Chromium、接入 CDP startScreencast 推流与像素 OCR（首次约 3–6 秒）…';
+  try {
+    await fetchJson('/api/browser-demo/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      policy_mode: $('sel-policy').value === 'vanilla_fixed' ? 'vanilla_fixed' : 'corollary_full',
+      target: 'Export Report',
+    })}, 20000);
+    switchView('observatory');
+  } catch (e) {
+    $('live-status-hint').textContent = '浏览器演示启动失败：' + e.message;
+  } finally { btn.disabled = !S.online; }
+}
+
+async function stopDemo() {
+  try { await fetchJson('/api/demo/stop', {method:'POST'}, 8000); } catch (e) {}
+}
+
+// ---------------- Token hash-binding demo ----------------
+function canonicalDemo(a) {
+  return JSON.stringify({kind: a.kind, risk: a.risk, text: a.text || '', x: a.x, y: a.y}, ['kind','risk','text','x','y']);
+}
+async function runTokenDemo(tamper) {
+  const x0 = Number($('tok-x').value || 640);
+  const label = $('tok-label').value || 'Delete item';
+  const orig = {kind:'click', risk:'external_write', text: label, x: x0, y:200};
+  const tested = tamper ? Object.assign({}, orig, {x: x0 + 1}) : orig;
+  if (tamper) $('tok-x').value = x0 + 1;
+
+  if (S.online) {
+    try {
+      const r = await fetchJson('/api/token-demo', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action: orig, test_action: tested})});
+      $('tok-out').textContent = `模式：服务端真实 ApprovalLedger（SHA256 canonical_id）\nToken: ${r.token_prefix}\n原动作哈希: ${r.original_hash}\n被测动作哈希: ${r.tested_hash}\n结果: ${r.accepted ? '✓ 令牌有效，允许执行' : '✕ 拒绝执行（' + r.reason + '）'}`;
+      $('tok-out').style.color = r.accepted ? COL.mint : COL.red;
+      return;
+    } catch (e) {}
+  }
+  const hOrig = sha256hex(canonicalDemo(orig)), hTest = sha256hex(canonicalDemo(tested));
+  const ok = hOrig === hTest;
+  $('tok-out').textContent = `模式：离线本地同构 SHA-256 哈希绑定演示\n原动作哈希: ${hOrig.slice(0, 20)}…\n被测动作哈希: ${hTest.slice(0, 20)}…\n结果: ${ok ? '✓ 令牌有效，允许执行' : '✕ 哈希不匹配！令牌不可复用到被篡改动作'}`;
+  $('tok-out').style.color = ok ? COL.mint : COL.red;
+}
+
+// ---------------- Replay Theater ----------------
+function replays() { return (S.data && S.data.replays) || []; }
+function renderReplayCards() {
+  const list = replays();
+  $('replay-cards').innerHTML = list.map((r, i) => `
+    <button class="replay-card ${i === S.replayIdx && !S.abMode ? 'active' : ''}" data-rp="${i}">
+      <div class="rc-title">${esc(r.label)}</div>
+      <div class="rc-meta">seed=${r.seed} · 录制 ${(r.duration_ms/1000).toFixed(2)}s · ${r.summary.success ? '成功' : '未完成'}</div>
+      <div style="margin-top:6px"><span class="badge ${r.summary.success ? 'mint' : 'amber'}">${esc(r.summary.status || 'recorded')}</span></div>
+    </button>`).join('');
+  document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => {
+    S.replayIdx = Number(b.dataset.rp); S.abMode = false; S.playing = false; S.playT = 0;
+    $('btn-rp-play').textContent = '播放'; renderReplayAll();
+  });
+  $('replay-source-note').textContent = `${list.length} 段真实录制已载入（含 RGB 帧与每帧感知数值）`;
+}
+
+function frameAt(rp, tMs) {
+  const fs = rp.frames || [];
+  if (!fs.length) return null;
+  let lo = 0, hi = fs.length - 1, ans = 0;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (fs[mid].t_ms <= tMs) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return {f: fs[ans], idx: ans};
+}
+function sigAt(rp, tMs) {
+  const ss = rp.signals || [];
+  if (!ss.length) return null;
+  let lo = 0, hi = ss.length - 1, ans = 0;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (ss[mid].t_ms <= tMs) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return ss[ans];
+}
+
+function renderOneReplayPane(rp, imgId, cvId, ribbonId, statsId, badgeId, tMs, cacheKeyProp) {
+  if (!rp) return;
+  const tClamped = Math.min(tMs, rp.duration_ms);
+  const frObj = frameAt(rp, tClamped);
+  if (!frObj) return;
+  const fr = frObj.f, sg = sigAt(rp, tClamped) || {};
+  const ck = rp.id + ':' + frObj.idx;
+  const img = $(imgId);
+  if (S[cacheKeyProp] !== ck) { img.src = 'data:image/jpeg;base64,' + fr.jpg; S[cacheKeyProp] = ck; }
+  drawOverlay($(cvId), fr.w, fr.h, {cands: fr.cands, exBoxes: sg.ex_boxes || [], attBoxes: sg.att_boxes || []});
+  const finished = tMs >= rp.duration_ms - 10;
+  const rib = $(ribbonId);
+  rib.style.display = finished ? 'block' : 'none';
+  rib.textContent = rp.summary.success ? `已完成 ✓ L5 验证成功 · ${(rp.duration_ms/1000).toFixed(2)}s` : `录制结束（未达成目标 · 如实保留）· ${(rp.duration_ms/1000).toFixed(2)}s`;
+  rib.style.background = rp.summary.success ? 'oklch(77% 0.15 163 / .92)' : 'oklch(84% 0.16 84 / .92)';
+  const nEv = (rp.events || []).filter(e => e.t_ms <= tMs).length;
+  $(statsId).innerHTML = `epoch=<b style="color:var(--txt)">${sg.epoch || 0}</b> · exafference=<span style="color:var(--live)">${fmtPct(sg.ext || 0, 2)}</span> · reafference=<span style="color:var(--reaf)">${fmtPct(sg.reaf || 0, 2)}</span> · 平移=(${(sg.shift || [0,0])[0] || 0},${(sg.shift || [0,0])[1] || 0})px · 已发生事件=<b style="color:var(--txt)">${nEv}</b>`;
+}
+
+function renderReplayAll() {
+  const list = replays();
+  if (!list.length) return;
+  S.replayIdx = Math.min(S.replayIdx, list.length - 1);
+  const ra = list[S.replayIdx];
+  const rb = S.abMode ? list[S.replayIdxB != null ? S.replayIdxB : Math.min(1, list.length - 1)] : null;
+  $('replay-pane-b').style.display = S.abMode ? 'block' : 'none';
+  $('ab-grid').classList.toggle('single', !S.abMode);
+  $('btn-ab-compare').classList.toggle('primary', S.abMode);
+  renderReplayCards();
+
+  $('rp-a-title').textContent = 'A · ' + ra.label;
+  $('rp-a-badge').className = 'badge ' + (ra.summary.success ? 'mint' : 'amber');
+  $('rp-a-badge').textContent = `${ra.policy_mode} · seed=${ra.seed}`;
+  renderOneReplayPane(ra, 'rp-img-a', 'rp-canvas-a', 'rp-ribbon-a', 'rp-a-stats', 'rp-a-badge', S.playT, '_imgCacheA');
+
+  let maxDur = ra.duration_ms;
+  if (rb) {
+    $('rp-b-title').textContent = 'B · ' + rb.label;
+    $('rp-b-badge').textContent = `${rb.policy_mode} · seed=${rb.seed}`;
+    renderOneReplayPane(rb, 'rp-img-b', 'rp-canvas-b', 'rp-ribbon-b', 'rp-b-stats', 'rp-b-badge', S.playT, '_imgCacheB');
+    maxDur = Math.max(maxDur, rb.duration_ms);
+  }
+  $('rng-rp-time').value = String(Math.round((S.playT / Math.max(1, maxDur)) * 1000));
+  $('rp-time-text').textContent = `${(S.playT / 1000).toFixed(2)}s / ${(maxDur / 1000).toFixed(2)}s`;
+
+  drawScope($('rp-scope'), ra.signals || [], ra.events || [], 0, maxDur, S.playT);
+  const evs = (ra.events || []).slice(0, 30);
+  $('rp-event-chips').innerHTML = evs.map((e, i) => {
+    const col = /void|abort/.test(e.kind || '') ? 'red' : (/action/.test(e.kind || '') ? 'mint' : 'cyan');
+    return `<button class="btn" data-seek="${e.t_ms}" style="min-height:30px;padding:4px 8px;font-size:11px"><span class="badge ${col}" style="border:0">${esc((e.kind || '').slice(0, 14))}</span> ${(e.t_ms/1000).toFixed(2)}s</button>`;
+  }).join('');
+  document.querySelectorAll('[data-seek]').forEach(b => b.onclick = () => { S.playing = false; $('btn-rp-play').textContent = '播放'; S.playT = Number(b.dataset.seek); renderReplayAll(); });
+}
+
+function replayLoop(ts) {
+  if (S.playing) {
+    if (!S.lastTick) S.lastTick = ts;
+    const dt = ts - S.lastTick; S.lastTick = ts;
+    const list = replays();
+    const ra = list[S.replayIdx];
+    const rb = S.abMode ? list[S.replayIdxB != null ? S.replayIdxB : 1] : null;
+    const maxDur = Math.max(ra ? ra.duration_ms : 1000, rb ? rb.duration_ms : 0);
+    S.playT += dt * S.playSpeed;
+    if (S.playT >= maxDur) { S.playT = maxDur; S.playing = false; S.lastTick = 0; $('btn-rp-play').textContent = '重播'; }
+    renderReplayAll();
+  } else { S.lastTick = 0; }
+  requestAnimationFrame(replayLoop);
+}
+
+// ---------------- Evidence & Research Explorer ----------------
+const EXP_LABELS = {
+  'exp_d2_settle_clean': 'D2 · 就绪收敛主曲线（静背景 N=160）',
+  'exp_d2_settle_ambient': 'D2 · 永动背景收敛压力对照',
+  'exp_d1_local_instant': 'D1 · 伴随放电与弹窗（本地快规划）',
+  'exp_d1_fast_vlm': 'D1 · 伴随放电与弹窗（模拟慢 VLM 延迟）',
+  'exp_d3_firetime_constant': 'D3 · 火控参数绑定（恒速目标）',
+  'exp_d3_firetime_sinusoidal': 'D3 · 火控参数绑定（正弦加速度边界）',
+  'exp_a_capture': 'A · 捕获层 CDP / X11 实测',
+  'exp_b_video_vs_frames': 'B · 原生视频 vs 抽帧（Qwen3-VL-2B）',
+  'exp_c_clicking_the_past': 'C · Clicking the Past 解耦接地',
+  'exp_e_dynacu_bounded': 'E · DynaCU 官方页面限时配对',
+};
+const EXP_ORDER = Object.keys(EXP_LABELS);
+
+function renderExpList() {
+  const b = S.data.benchmarks || {};
+  const keys = EXP_ORDER.filter(k => b[k]);
+  Object.keys(b).forEach(k => { if (!EXP_LABELS[k] && !k.includes('compact') && !keys.includes(k)) keys.push(k); });
+  $('exp-list').innerHTML = keys.map(k => `<button class="exp-item ${S.currentExp === k ? 'active' : ''}" data-exp="${esc(k)}">${esc(EXP_LABELS[k] || k)}</button>`).join('');
+  $('exp-count-hint').textContent = `已载入 ${keys.length} 组正式实验摘要（不含 smoke）。`;
+  document.querySelectorAll('[data-exp]').forEach(el => el.onclick = () => selectExp(el.dataset.exp));
+  if (keys.length) {
+    const target = (S.currentExp && b[S.currentExp]) ? S.currentExp : keys[0];
+    selectExp(target);
+  } else {
+    $('evi-exp-body').innerHTML = '<div class="hint">正式实验完成后运行 scripts/update_console_benchmarks.py 即可注入结果。</div>';
+  }
+}
+
+function barLine(label, value, maxVal, color, textVal) {
+  const pct = Math.max(0, Math.min(100, (value / (maxVal || 1)) * 100));
+  return `<div style="margin-bottom:7px">
+    <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>${esc(label)}</span><span style="font-family:var(--font-mono);color:var(--txt)">${esc(textVal != null ? textVal : value.toFixed(3))}</span></div>
+    <div style="height:8px;background:var(--bg);border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct.toFixed(1)}%;background:${color}"></div></div>
+  </div>`;
+}
+
+function mcnemarTable(obj) {
+  if (!obj) return '';
+  const rows = Object.entries(obj).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.b_only || 0} : ${v.a_only || 0}</td><td>${v.discordant}</td><td>${Number(v.p_exact).toFixed(4)}</td></tr>`).join('');
+  return `<h4 style="font-size:13px;margin:16px 0 8px">精确 McNemar 配对检验（b_only : a_only 为不一致对方向）</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>比较对</th><th>不一致方向计数</th><th>不一致对数</th><th>精确 p</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function selectExp(key) {
+  S.currentExp = key;
+  document.querySelectorAll('.exp-item').forEach(el => el.classList.toggle('active', el.dataset.exp === key));
+  const b = S.data.benchmarks || {};
+  const d = b[key];
+  $('evi-exp-title').textContent = EXP_LABELS[key] || key;
+  if (!d) { $('evi-exp-body').innerHTML = '<div class="hint">未找到该实验数据。</div>'; return; }
+  let html = '';
+
+  // D2 Settle Pareto scatter + table
+  if (key === 'exp_d2_settle_clean' || key === 'exp_d2_settle_ambient') {
+    const arms = d.arms || {};
+    const names = Object.keys(arms);
+    const maxOv = Math.max(260, ...names.map(n => arms[n].mean_overshoot_ms || 0)) * 1.15;
+    const sx = v => 68 + (v / maxOv) * 540, sy = p => 260 - p * 206;
+    let ptsSvg = '';
+    const placed = [];
+    const labelObjs = names.map((n, i) => {
+      const a = arms[n];
+      const isOurs = n.includes('corollary');
+      const lbl = n.replace('pixel_quiet_', 'q=').replace('corollary_postcondition_settle', '伴随放电后置条件').replace('fixed_sleep', '固定1s');
+      return {n, a, isOurs, lbl, x: sx(a.mean_overshoot_ms), y: sy(a.premature.rate), col: isOurs ? COL.cyan : (n === 'fixed_sleep' ? COL.amber : '#c3cde0')};
+    }).sort((a,b) => a.y - b.y);
+    labelObjs.forEach(o => {
+      const wEst = o.lbl.length * 7.2 + 6, hEst = 14;
+      let chosen = null;
+      const cands = [[10,-12],[10,4],[10,18],[-wEst-10,-12],[10,-26],[-wEst-10,4],[10,32],[10,-40],[-wEst-10,18]];
+      for (const [ox, oy] of cands) {
+        const lx = Math.min(Math.max(70, o.x + ox), 612 - wEst), ly = o.y + oy;
+        const box = {x0: lx, y0: ly - 11, x1: lx + wEst, y1: ly + 3};
+        const hit = placed.some(b => !(box.x1 < b.x0 - 3 || box.x0 > b.x1 + 3 || box.y1 < b.y0 - 3 || box.y0 > b.y1 + 3));
+        if (!hit) { chosen = {lx, ly, box}; break; }
+      }
+      if (!chosen) chosen = {lx: Math.min(o.x + 10, 590 - wEst), ly: o.y + 24, box: {x0:0,y0:0,x1:0,y1:0}};
+      placed.push(chosen.box);
+      ptsSvg += `<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${o.isOurs ? 7.5 : 5}" fill="${o.col}" stroke="#050810" stroke-width="2"><title>${esc(o.lbl)}: 提前率 ${(o.a.premature.rate*100).toFixed(1)}%, 过冲 ${o.a.mean_overshoot_ms.toFixed(1)}ms</title></circle>`;
+      if (Math.abs(chosen.lx - o.x) > 22 || Math.abs(chosen.ly - o.y) > 24) {
+        ptsSvg += `<line x1="${o.x.toFixed(1)}" y1="${o.y.toFixed(1)}" x2="${chosen.lx.toFixed(1)}" y2="${(chosen.ly-4).toFixed(1)}" stroke="rgba(154,168,192,0.4)" stroke-width="0.8"/>`;
+      }
+      ptsSvg += `<text x="${chosen.lx.toFixed(1)}" y="${chosen.ly.toFixed(1)}" fill="${o.col}" font-size="11" font-family="ui-monospace, monospace">${esc(o.lbl)}</text>`;
+    });
+    html += `<p class="hint" style="margin-top:0">散点越靠近左下角越理想（提前观察率低 + 过冲小）。左下绿色区域为低过冲低提前理想带。${d.ambient_motion ? '此组保留永动时钟背景。' : '静背景干净曲线（无背景时钟干扰）。'}</p>
+      <svg viewBox="0 0 650 320" width="100%" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;max-height:360px" role="img" aria-label="收敛策略过冲与提前率散点图">
+        <rect x="${sx(0)}" y="${sy(0.2)}" width="${sx(maxOv*0.35)-sx(0)}" height="${sy(0)-sy(0.2)}" fill="rgba(52,211,153,0.06)"/>
+        ${[0,0.25,0.5,0.75,1].map(p => `<line x1="${sx(0)}" y1="${sy(p)}" x2="${sx(maxOv)}" y2="${sy(p)}" stroke="#1a2540" stroke-width="1"/><text x="8" y="${sy(p)+4}" fill="#9aa8c0" font-size="10" font-family="monospace">${(p*100).toFixed(0)}%</text>`).join('')}
+        ${[0,0.25,0.5,0.75,1].map(f => { const v = f * maxOv; return `<line x1="${sx(v)}" y1="36" x2="${sx(v)}" y2="${sy(0)}" stroke="#1a2540"/><text x="${sx(v)-14}" y="${sy(0)+18}" fill="#9aa8c0" font-size="10" font-family="monospace">${v.toFixed(0)}ms</text>`; }).join('')}
+        <text x="230" y="306" fill="#9aa8c0" font-size="11">过冲时间 mean overshoot (ms) →</text>
+        <text x="8" y="24" fill="#9aa8c0" font-size="11">↑ 提前观察率</text>
+        ${ptsSvg}
+      </svg>`;
+    const rows = names.map(n => { const a = arms[n]; return `<tr><td>${esc(n)}</td><td>${a.premature.k}/${a.premature.n} (${(a.premature.rate*100).toFixed(1)}%)</td><td>[${(a.premature.wilson95[0]*100).toFixed(1)}, ${(a.premature.wilson95[1]*100).toFixed(1)}]</td><td>${a.mean_overshoot_ms.toFixed(1)} ms</td><td>${(a.success.rate*100).toFixed(1)}%</td><td>${a.mean_time_to_goal_ms.toFixed(0)} ms</td><td>${(a.settle_timeout_rate*100).toFixed(0)}%</td></tr>`; }).join('');
+    html += `<div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>臂</th><th>提前观察率</th><th>Wilson 95%</th><th>平均过冲</th><th>任务成功率</th><th>平均完成时间</th><th>收敛超时率</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  // D1 & D3 general arm summaries
+  else if (d.arms && (key.startsWith('exp_d1') || key.startsWith('exp_d3'))) {
+    const arms = d.arms, names = Object.keys(arms);
+    const metricKey = key.startsWith('exp_d1') ? 'success' : 'hit';
+    html += `<div class="hint" style="margin-top:0">每个种子同一隐藏环境调度配对呈现给所有臂（配对设计，分母全部为分配样本数）。</div>`;
+    names.forEach(n => {
+      const a = arms[n];
+      html += barLine(n, a[metricKey].rate, 1, n.includes('corollary_full') || n.includes('corollary_live') ? COL.cyan : (n.includes('no_cd') ? COL.amber : '#6d6fbf'), `${(a[metricKey].rate*100).toFixed(1)}% (${a[metricKey].k}/${a[metricKey].n})`);
+    });
+    const cols = names.map(n => Object.keys(arms[n])).reduce((acc, arr) => acc.length > arr.length ? acc : arr, []);
+    html += `<div class="table-wrap"><table class="data-table"><thead><tr><th>指标</th>${names.map(n=>`<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>`;
+    ['success','hit','mean_false_interrupts','mean_total_interrupts','mean_discarded_model_ms','mean_voids','mean_stale_actions_gt','mean_rmst_time_ms','mean_dispatch_vt_ms','mean_pos_error_px','mean_replans','mean_planner_calls'].forEach(mk => {
+      if (names.some(n => arms[n][mk] !== undefined)) {
+        html += `<tr><td>${esc(mk)}</td>${names.map(n => { const v = arms[n][mk]; if (v === undefined) return '<td>—</td>'; if (v && typeof v === 'object' && 'rate' in v) return `<td>${(v.rate*100).toFixed(1)}% [${(v.wilson95[0]*100).toFixed(1)}, ${(v.wilson95[1]*100).toFixed(1)}] (n=${v.n})</td>`; return `<td>${Number(v).toFixed(2)}</td>`; }).join('')}</tr>`;
+      }
+    });
+    html += `</tbody></table></div>`;
+    html += mcnemarTable(d.mcnemar_corollary_vs_others);
+  }
+
+  // EXP B video vs frames
+  else if (key === 'exp_b_video_vs_frames') {
+    const arms = d.arms || {}, names = Object.keys(arms);
+    const maxTok = Math.max(100, ...names.map(n => arms[n].mean_prompt_tokens || 0)) * 1.1;
+    html += `<h4 style="font-size:13px;margin:0 0 8px">平均 Prompt Token（视觉 token 预算开销）</h4>`;
+    names.forEach(n => { html += barLine(n, arms[n].mean_prompt_tokens, maxTok, n.includes('native') ? COL.cyan : (n.includes('corollary') ? COL.mint : '#9aa8c0'), `${arms[n].mean_prompt_tokens.toFixed(0)} tok · prefill ${arms[n].mean_prompt_ms.toFixed(0)}ms`); });
+    html += `<h4 style="font-size:13px;margin:14px 0 8px">总体与分类型成功率（精确事实判分）</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>臂</th><th>总体成功</th><th>临时代码回忆</th><th>顺序第二项</th><th>事件计数</th><th>末段运动方向</th><th>平均总延迟</th></tr></thead><tbody>`;
+    names.forEach(n => {
+      const a = arms[n], bk = a.by_kind || {};
+      const r = k => bk[k] ? `${(bk[k].rate*100).toFixed(0)}% (${bk[k].k}/${bk[k].n})` : '—';
+      html += `<tr><td>${esc(n)}</td><td><b>${(a.success_all.rate*100).toFixed(1)}% (${a.success_all.k}/${a.success_all.n})</b></td><td>${r('transient_code')}</td><td>${r('sequence_order')}</td><td>${r('count_events')}</td><td>${r('motion_reversal')}</td><td>${(a.mean_total_ms/1000).toFixed(2)} s</td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+    if (d._raw && d._raw.length) {
+      html += `<details class="acc" style="margin-top:12px"><summary>展开逐条原始模型输出审计（${d._raw.length} 条真实推理，含判分结果与 GT）</summary><div class="table-wrap" style="max-height:420px;overflow:auto"><table class="data-table"><thead><tr><th>种子</th><th>臂</th><th>GT</th><th>判分</th><th>模型原始输出</th><th>prompt tok</th><th>total ms</th></tr></thead><tbody>`;
+      d._raw.forEach(r => { html += `<tr><td>${r.seed}</td><td>${esc(r.arm)}</td><td>${esc(r.gt)}</td><td style="color:${r.success?COL.mint:COL.red}">${r.success?'✓':'✕'}</td><td style="max-width:360px">${esc(r.raw_text)}</td><td>${r.prompt_tokens}</td><td>${Number(r.total_ms).toFixed(0)}</td></tr>`; });
+      html += `</tbody></table></div></details>`;
+    }
+  }
+
+  // EXP C Clicking the Past
+  else if (key === 'exp_c_clicking_the_past') {
+    const arms = d.arms || {}, names = Object.keys(arms);
+    html += `<p class="hint" style="margin-top:0">配对样本数 N=${d.paired_n}（目标从历史位置 A 移到当前位置 B，诱饵按钮占据旧位置 A）。同时报告“命中当前目标 B”与“点击旧位置 A（Clicking the Past）”。</p>`;
+    names.forEach(n => {
+      html += barLine(n + ' · 命中当前目标 B', arms[n].hit_B.rate, 1, COL.mint, `${(arms[n].hit_B.rate*100).toFixed(1)}% (${arms[n].hit_B.k}/${arms[n].hit_B.n})`);
+      html += barLine(n + ' · 点击旧位置 A（诱饵）', arms[n].clicked_A_past.rate, 1, COL.red, `${(arms[n].clicked_A_past.rate*100).toFixed(1)}% (${arms[n].clicked_A_past.k}/${arms[n].clicked_A_past.n})`);
+    });
+    html += mcnemarTable(d.mcnemar_hit_B) + mcnemarTable(d.mcnemar_clicked_A_past);
+    if (d._raw && d._raw.length) {
+      html += `<details class="acc" style="margin-top:12px"><summary>展开逐场景坐标与原始输出审计（${d._raw.length} 条）</summary><div class="table-wrap" style="max-height:420px;overflow:auto"><table class="data-table"><thead><tr><th>seed</th><th>臂</th><th>命中B</th><th>点A诱饵</th><th>点击屏幕点</th><th>B 框</th><th>原始输出</th></tr></thead><tbody>`;
+      d._raw.forEach(r => { html += `<tr><td>${r.seed}</td><td>${esc(r.arm)}</td><td style="color:${r.hit_B?COL.mint:COL.red}">${r.hit_B?'✓':'✕'}</td><td style="color:${r.clicked_A_past?COL.red:COL.muted}">${r.clicked_A_past?'是':'否'}</td><td>${esc(JSON.stringify(r.point_screen_px))}</td><td>${esc(JSON.stringify(r.box_B))}</td><td style="max-width:260px">${esc(r.raw_final)}</td></tr>`; });
+      html += `</tbody></table></div></details>`;
+    }
+  }
+
+  // EXP E DynaCU
+  else if (key === 'exp_e_dynacu_bounded') {
+    for (const sub of ['dynamic', 'static']) {
+      html += `<h4 style="font-size:14px;margin:${sub==='dynamic'?'0':'18px'} 0 8px">${sub === 'dynamic' ? '动态视觉 DOM 判定任务（限时预算协议，上限见 cap）' : 'Static-50 不退化控制子集'}</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>臂</th><th>成功率</th><th>平均墙钟 s</th><th>非推理时间 s</th><th>执行步数</th><th>VLM 调用</th><th>中断 / 作废</th><th>DOM 提示泄漏</th></tr></thead><tbody>`;
+      const grp = d[sub] || {};
+      Object.keys(grp).forEach(a => {
+        const g = grp[a]; if (!g || g.success_n === undefined) return;
+        html += `<tr><td>${esc(a)}</td><td><b>${g.success_k}/${g.success_n}</b> (${(g.success_rate*100).toFixed(1)}%)</td><td>${g.mean_wall_s.toFixed(1)}</td><td>${g.mean_non_reasoning_s.toFixed(1)}</td><td>${g.mean_executed_steps.toFixed(1)}</td><td>${g.mean_vlm_calls.toFixed(1)}</td><td>${g.mean_interrupted_calls.toFixed(2)} / ${g.mean_voided_actions.toFixed(2)}</td><td>${g.dom_prompt_violations_total}</td></tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+    if (d.mcnemar_like_note || d.paired_dynamic_first_repeat) {
+      html += mcnemarTable(Object.fromEntries(Object.entries(d.paired_dynamic_first_repeat || {}).map(([k,v])=>[k,v])));
+    }
+    const compact = (S.data.benchmarks.exp_e_tasks_compact) || [];
+    if (compact.length) {
+      const tasks = [...new Set(compact.map(r => r.task_id))];
+      const arms = [...new Set(compact.map(r => r.arm))];
+      html += `<h4 style="font-size:14px;margin:16px 0 8px">任务 × 方法结果矩阵（绿色成功 / 红色未成功，悬停看详情）</h4><div class="table-wrap"><table class="data-table"><thead><tr><th>任务</th>${arms.map(a=>`<th>${esc(a)}</th>`).join('')}</tr></thead><tbody>`;
+      tasks.forEach(t => {
+        html += `<tr><td>${esc(t)}</td>` + arms.map(a => {
+          const r = compact.find(x => x.task_id === t && x.arm === a);
+          if (!r) return '<td>—</td>';
+          return `<td><span class="badge ${r.success ? 'mint' : 'red'}" title="wall=${r.wall_time_s}s, non-reasoning=${r.non_reasoning_s}s, steps=${r.executed_steps}, vlm=${r.vlm_calls_started}, end=${r.end_reason}">${r.success ? '✓' : '✕'} ${Number(r.wall_time_s).toFixed(0)}s</span></td>`;
+        }).join('') + '</tr>';
+      });
+      html += `</tbody></table></div>`;
+    }
+  }
+
+  // EXP A & fallback pretty renderer
+  else {
+    if (key === 'exp_a_capture') {
+      html += `<div class="hint">真实 Chromium CDP screencast 与截图轮询、以及 X11 桌面 mss + pyautogui 实测：</div>`;
+    }
+    const walk = (obj, prefix) => {
+      let s = '';
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        Object.entries(obj).forEach(([k, v]) => {
+          const p = prefix ? `${prefix}.${k}` : k;
+          if (v && typeof v === 'object' && !Array.isArray(v)) s += walk(v, p);
+          else s += `<tr><td>${esc(p)}</td><td>${esc(JSON.stringify(v))}</td></tr>`;
+        });
+      }
+      return s;
+    };
+    html += `<div class="table-wrap" style="margin-top:10px"><table class="data-table"><thead><tr><th>指标路径</th><th>实测值</th></tr></thead><tbody>${walk(d, '')}</tbody></table></div>`;
+  }
+
+  // Raw provenance & smoke flag
+  html += `<div class="hint" style="margin-top:14px;border-top:1px solid var(--line);padding-top:8px">实验原始 JSON 与逐样本记录保存在仓库 <code>benchmarks/results/</code> 目录，可用 <code>scripts/run_benchmarks.py</code> 重算。原始预注册 SHA256 与所有修订均记录在 <code>benchmarks/preregistration.json</code> 与 <code>benchmarks/prereg_sha256.txt</code>。</div>`;
+  $('evi-exp-body').innerHTML = html;
+}
+
+// ---------------- Bootstrap & Events ----------------
+async function boot() {
+  S.layers = {cands:true, remap:true, exaff:true, att:true, grid:true};
+  // Layer checkboxes
+  [['ly-cands','cands'],['ly-remap','remap'],['ly-exaff','exaff'],['ly-att','att'],['ly-grid','grid']].forEach(([id, k]) => {
+    $(id).addEventListener('change', () => {
+      S.layers[k] = $(id).checked;
+      if (S.liveState) updateLiveUI();
+      renderReplayAll();
+    });
+  });
+
+  // Load embedded data (static) or fetch from backend (live)
+  const emb = $('embedded-data').textContent.trim();
+  if (emb) {
+    try { S.data = JSON.parse(emb); } catch (e) { console.error('embedded data parse failed', e); }
+  } else {
+    try { S.data = await fetchJson('/api/console-data', {}, 3000); } catch (e) {
+      try { S.data = await fetchJson('console_data.json', {}, 3000); } catch (e2) {}
+    }
+  }
+  buildTicker();
+  renderProvenance();
+  renderReplayCards();
+
+  // Backend health probe
+  try {
+    const h = await fetchJson('/api/health', {}, 1200);
+    if (h && h.live_backend) S.online = true;
+  } catch (e) { S.online = false; }
+  const badge = $('conn-badge');
+  badge.classList.toggle('live', S.online);
+  $('conn-text').textContent = S.online ? 'LIVE BACKEND · 实时可运行' : 'OFFLINE · 真实录制回放';
+  if (!S.online) {
+    $('btn-start-sim').disabled = true; $('btn-start-browser').disabled = true; $('btn-stop-live').disabled = true;
+    $('mq-start').disabled = true; $('mq-stop').disabled = true;
+    $('live-status-hint').textContent = '离线静态模式：实时按钮已禁用（需后端 corollary-cu serve）。请使用「回放剧场」观看真实录制，或体验下方回放与哈希令牌演示。';
+  }
+
+  // Wire controls
+  document.querySelectorAll('.nav-tab').forEach(b => b.onclick = () => switchView(b.dataset.view));
+  $('btn-start-sim').onclick = startSimDemo; $('mq-start').onclick = startSimDemo;
+  $('btn-start-browser').onclick = startBrowserDemo;
+  $('btn-stop-live').onclick = stopDemo; $('mq-stop').onclick = stopDemo;
+  $('rng-delay').oninput = () => { $('val-delay').textContent = $('rng-delay').value + ' ms'; };
+  $('sel-policy').onchange = () => {
+    const v = $('sel-policy').value;
+    $('rng-delay').value = v === 'corollary_full' ? 0 : 500;
+    $('val-delay').textContent = $('rng-delay').value + ' ms';
+  };
+  $('feed-filter').querySelectorAll('button').forEach(b => b.onclick = () => {
+    S.feedFilter = b.dataset.f;
+    $('feed-filter').querySelectorAll('button').forEach(x => x.style.borderColor = '');
+    b.style.borderColor = 'var(--live)';
+    if (S.liveState) updateLiveUI();
+  });
+  $('modal-close').onclick = closeModal;
+  $('modal-backdrop').onclick = (e) => { if (e.target === $('modal-backdrop')) closeModal(); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  $('btn-tok-issue').onclick = () => runTokenDemo(false);
+  $('btn-tok-tamper').onclick = () => runTokenDemo(true);
+
+  // Hover crosshair on live canvas
+  const lc = $('live-canvas');
+  lc.addEventListener('mousemove', (e) => {
+    const r = lc.getBoundingClientRect();
+    S.hover = {canvas: lc, x: e.clientX - r.left, y: e.clientY - r.top};
+    const st = S.liveState && S.liveState.runtime;
+    if (st && st.width) {
+      const fx = (S.hover.x / r.width) * st.width, fy = (S.hover.y / r.height) * st.height;
+      $('coord-tip').textContent = `屏幕像素 X: ${fx.toFixed(0)}  Y: ${fy.toFixed(0)}`;
+    }
+    if (S.liveState) updateLiveUI();
+  });
+  lc.addEventListener('mouseleave', () => { S.hover = null; $('coord-tip').textContent = 'X: —  Y: —'; if (S.liveState) updateLiveUI(); });
+
+  // Replay controls
+  $('btn-rp-play').onclick = () => {
+    const list = replays(); if (!list.length) return;
+    const ra = list[S.replayIdx], rb = S.abMode ? list[S.replayIdxB || 1] : null;
+    const maxDur = Math.max(ra.duration_ms, rb ? rb.duration_ms : 0);
+    if (!S.playing && S.playT >= maxDur - 5) S.playT = 0;
+    S.playing = !S.playing; S.lastTick = 0;
+    $('btn-rp-play').textContent = S.playing ? '暂停' : '播放';
+  };
+  $('sel-rp-speed').onchange = () => { S.playSpeed = Number($('sel-rp-speed').value); };
+  $('rng-rp-time').oninput = () => {
+    const list = replays(); if (!list.length) return;
+    const ra = list[S.replayIdx], rb = S.abMode ? list[S.replayIdxB || 1] : null;
+    const maxDur = Math.max(ra.duration_ms, rb ? rb.duration_ms : 0);
+    S.playT = (Number($('rng-rp-time').value) / 1000) * maxDur;
+    renderReplayAll();
+  };
+  $('rp-scope').addEventListener('click', (e) => {
+    const list = replays(); if (!list.length) return;
+    const ra = list[S.replayIdx], rb = S.abMode ? list[S.replayIdxB || 1] : null;
+    const maxDur = Math.max(ra.duration_ms, rb ? rb.duration_ms : 0);
+    const r = $('rp-scope').getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, ((e.clientX - r.left) - 34) / Math.max(10, (r.width - 44))));
+    S.playT = frac * maxDur; S.playing = false; $('btn-rp-play').textContent = '播放'; renderReplayAll();
+  });
+  $('btn-ab-compare').onclick = () => {
+    const list = replays();
+    const iA = Math.max(0, list.findIndex(r => r.id === 'moving_target_corollary_full_11'));
+    const iB = Math.max(0, list.findIndex(r => r.id === 'moving_target_vanilla_fixed_11'));
+    S.abMode = !S.abMode;
+    if (S.abMode) { S.replayIdx = iA >= 0 ? iA : 0; S.replayIdxB = iB >= 0 ? iB : 1; S.playT = 0; S.playing = true; $('btn-rp-play').textContent = '暂停'; }
+    else { S.playing = false; $('btn-rp-play').textContent = '播放'; }
+    renderReplayAll();
+  };
+
+  // Resize redraw
+  window.addEventListener('resize', () => { if (S.liveState) updateLiveUI(); renderReplayAll(); });
+
+  // Live polling when online
+  if (S.online) {
+    const poll = async () => {
+      try { S.liveState = await fetchJson('/api/state', {}, 2000); updateLiveUI(); } catch (e) {}
+    };
+    poll();
+    setInterval(poll, 320);
+  }
+
+  // Initial view from hash
+  const h = (location.hash || '#observatory').replace('#', '');
+  switchView(['observatory','replay','evidence'].includes(h) ? h : 'observatory');
+  window.addEventListener('hashchange', () => {
+    const hh = location.hash.replace('#', '');
+    if (['observatory','replay','evidence'].includes(hh)) switchView(hh);
+  });
+
+  requestAnimationFrame(replayLoop);
+
+  // Basic PWA manifest inline (HTTP only SW skip to avoid errors)
+  try {
+    const manifest = {name:'CorollaryCU Observatory', short_name:'CorollaryCU', display:'standalone', background_color:'#050810', theme_color:'#050810', start_url:'./'};
+    const link = document.createElement('link');
+    link.rel = 'manifest'; link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+    document.head.appendChild(link);
+  } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
