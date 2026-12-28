@@ -1,0 +1,132 @@
+{
+  "summary": {
+    "protocol": "DynaCU bounded-time paired (uniform cap 90s on every arm (outer harness hard timeout at WALL_CAP_S+45s), model input resized uniformly to 640x360 mapped back to page viewport, max 25 VLM calls, max 30 executed steps, screenshot-only standard_traj_only, official AOI env/action/scorer, DOM prompt locked out)",
+    "wall_cap_s": 90.0,
+    "smoke": false,
+    "infra_failed_keys_recorded_as_failures": [],
+    "harness_outer_timeout_keys": [],
+    "dynamic": {
+      "fixed_aoi_2s": {
+        "success_k": 2,
+        "success_n": 5,
+        "success_rate": 0.4,
+        "wilson95": [
+          0.11762077423264783,
+          0.769275718723987
+        ],
+        "mean_wall_s": 62.0256,
+        "mean_non_reasoning_s": 9.9446,
+        "mean_executed_steps": 3.8,
+        "mean_vlm_calls": 3.8,
+        "mean_interrupted_calls": 0.0,
+        "mean_voided_actions": 0.0,
+        "mean_prompt_tokens": 3685.8,
+        "dom_prompt_violations_total": 0,
+        "harness_outer_timeout_count": 0
+      },
+      "nightwatch_pixel_rules": {
+        "success_k": 1,
+        "success_n": 5,
+        "success_rate": 0.2,
+        "wilson95": [
+          0.03622410863243014,
+          0.6244653702374747
+        ],
+        "mean_wall_s": 40.31,
+        "mean_non_reasoning_s": 36.7916,
+        "mean_executed_steps": 0.2,
+        "mean_vlm_calls": 22.0,
+        "mean_interrupted_calls": 21.8,
+        "mean_voided_actions": 0.0,
+        "mean_prompt_tokens": 145.8,
+        "dom_prompt_violations_total": 0,
+        "harness_outer_timeout_count": 0
+      },
+      "corollary_obs_guard": {
+        "success_k": 2,
+        "success_n": 5,
+        "success_rate": 0.4,
+        "wilson95": [
+          0.11762077423264783,
+          0.769275718723987
+        ],
+        "mean_wall_s": 54.354200000000006,
+        "mean_non_reasoning_s": 19.842400000000005,
+        "mean_executed_steps": 1.8,
+        "mean_vlm_calls": 10.4,
+        "mean_interrupted_calls": 7.8,
+        "mean_voided_actions": 0.8,
+        "mean_prompt_tokens": 2229.4,
+        "dom_prompt_violations_total": 0,
+        "harness_outer_timeout_count": 0
+      }
+    },
+    "static": {
+      "fixed_aoi_2s": {
+        "success_k": 1,
+        "success_n": 3,
+        "success_rate": 0.3333333333333333,
+        "wilson95": [
+          0.06149194472039621,
+          0.7923403991979522
+        ],
+        "mean_wall_s": 67.03266666666667,
+        "mean_non_reasoning_s": 18.574333333333332,
+        "mean_executed_steps": 4.0,
+        "mean_vlm_calls": 4.0,
+        "mean_interrupted_calls": 0.0,
+        "mean_voided_actions": 0.0,
+        "mean_prompt_tokens": 3816.6666666666665,
+        "dom_prompt_violations_total": 0,
+        "harness_outer_timeout_count": 0
+      },
+      "corollary_obs_guard": {
+        "success_k": 1,
+        "success_n": 3,
+        "success_rate": 0.3333333333333333,
+        "wilson95": [
+          0.06149194472039621,
+          0.7923403991979522
+        ],
+        "mean_wall_s": 70.467,
+        "mean_non_reasoning_s": 21.996,
+        "mean_executed_steps": 2.6666666666666665,
+        "mean_vlm_calls": 5.333333333333333,
+        "mean_interrupted_calls": 0.6666666666666666,
+        "mean_voided_actions": 2.0,
+        "mean_prompt_tokens": 3025.0,
+        "dom_prompt_violations_total": 0,
+        "harness_outer_timeout_count": 0
+      }
+    },
+    "paired_dynamic_first_repeat": {
+      "fixed_aoi_2s_vs_corollary": {
+        "n_pairs": 5,
+        "b_only": 0,
+        "a_only": 0,
+        "discordant": 0,
+        "p_exact": 1.0
+      },
+      "nightwatch_pixel_rules_vs_corollary": {
+        "n_pairs": 5,
+        "b_only": 1,
+        "a_only": 0,
+        "discordant": 1,
+        "p_exact": 1.0
+      }
+    },
+    "am11_budget_decision": {
+      "t_rem_min_at_decision": 60.52,
+      "selected_max_dynamic": 5,
+      "selected_max_static": 3,
+      "expected_episodes": 21,
+      "wall_cap_s": 90.0,
+      "locked_at_iso": "2026-12-28T08:04:28+08:00",
+      "clean_am14_rerun": true,
+      "clean_am14_rerun_started_local": "2026-12-28T15:22:26",
+      "clean_am14_wall_s": 1256.04,
+      "clean_am14_rc": 0,
+      "note": "All 21 episodes run fresh from episode 1 after AM-14 nonlocal fix; AM-13 phantom-step batch fully quarantined."
+    }
+  }
+}
