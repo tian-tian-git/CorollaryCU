@@ -103,7 +103,7 @@ pip install -e ".[all]"                 # 核心 + 桌面/浏览器/OCR/服务�
 python -m playwright install chromium
 
 corollary-cu doctor                     # 检查 ffmpeg/tesseract/Chromium/OCR 语言包等能力
-PYTHONPATH=src python -m pytest tests -q  # 运行离线测试套件（47 项）
+PYTHONPATH=src python -m pytest tests -q  # 运行离线测试套件（50 项）
 ```
 
 > Linux 若系统没有中文 `chi_sim.traineddata`，运行 `python scripts/setup_local_models.py`（会自动把语言包下载到 `~/.cache/corollary_cu/tessdata`，必要时设置 `export TESSDATA_PREFIX=~/.cache/corollary_cu/tessdata`）。
@@ -206,14 +206,103 @@ N=160/臂（seeds 2000–2159），加载时长 Uniform(420,1100)ms 且中间设
 
 #### EXP A 真实捕获与 OS 级桌面闭环（`exp_a_capture.json`，修复后重跑）
 
-- 真实 Chromium 持续刷新仪表盘 4 秒：`Page.startScreencast` 原始流 **39.75 fps / 0.92 MB/s（159 帧）**；Corollary 逐帧过滤器处理 159 帧仅触发 **2 次定向反射**（理论全帧外发量从 159 帧降到 2 帧，快环 CPU 均值约 10.7ms/帧）；定时 3Hz 像素采样只能采到 12 帧。
-- **隔离 Xvfb 真实桌面 OS 鼠标闭环**：脚本自起 Xvfb，`mss` 抓屏均值 **1.32ms/帧**；用**纯像素彩色按钮 ROI 单行 OCR** 找到 `'Desktop Action'`（置信度 96），**只用 pyautogui OS 级鼠标**点击 `(393.5, 300.0)`；事后独立验证：屏幕 ROI OCR 读到 `'DESKTOP OK'` **且** CDP 业务 DOM 真值 `innerText == "DESKTOP OK"` 同时成立，输出 `evidence_achieved = "L5_BUSINESS"`（脚本内 AST 单测强制该标签只能在此双条件下赋值）。
+- 真实 Chromium 持续刷新仪表盘 4 秒：`Page.startScreencast` 原始流 **39.75 fps / 0.924 MB/s**（解码发布 159 帧）；Corollary 逐帧过滤器实际处理 **158 帧**仅触发 **2 次定向反射**（全帧外发估算从 ~3.70MB 降到 0.08MB，快环 CPU 均值 **7.12ms/帧**）；3Hz 定时像素采样 12 帧仅 2 帧通过。
+- **隔离 Xvfb 真实桌面 OS 鼠标闭环**：脚本自起 Xvfb，`mss` 抓屏均值 **1.32ms/帧**；用**纯像素彩色按钮 ROI 单行 OCR** 找到 `'Desktop Action'`（读到 `| Desktop Action |`），**只用 pyautogui OS 级鼠标**点击 `(393.5, 300.0)`；事后独立验证：屏幕 ROI OCR 读到 `'DESKTOP OK'` **且** CDP 业务 DOM 真值 `innerText == "DESKTOP OK"` 同时成立，输出 `evidence_achieved = "L5_BUSINESS"`（脚本内 AST 单测强制该标签只能在此双条件下赋值）。
+
+<!-- BEGIN_CONFIRM_MODEL_RESULTS -->
+#### EXP B 原生视频 vs 抽帧 vs 伴随放电事件关键帧（`exp_b_video_vs_frames.json`，全量非 smoke）
+
+本地模型 `Qwen3-VL-2B-Instruct Q4_K_M`（llama.cpp `b13732`，`temperature=0`，`max_tokens=64`），预指定 **12 个动态场景**（4 类任务 × 各 3 个种子，seeds 2000–2011，每个场景 2.0s @12fps 共 24 帧 640×360）。**48/48 次模型调用全部完成、0 错误（`min_prompt_tokens=273`），严格 ITT 分母 12/臂**：
+
+| 输入臂 | 总体成功率 [Wilson 95% CI] | 短暂验证码 | 顺序第2项 | 事件计数 | 末段方向 | 平均输入 token | 平均 prefill | 平均总耗时 |
+|---|---|---|---|---|---|---|
+| `single_current` | **8.3% (1/12)** [1.5%, 35.4%] | 0.0% (0/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 284.8 | 4.91s | 5.15s |
+| `uniform_8_images` | **33.3% (4/12)** [13.8%, 60.9%] | 100.0% (3/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 1953.5 | 39.66s | 40.02s |
+| `native_video_input_video` | **33.3% (4/12)** [13.8%, 60.9%] | 100.0% (3/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 516.5 | 9.56s | 9.94s |
+| `corollary_event_keyframes` | **58.3% (7/12)** [32.0%, 80.7%] | 100.0% (3/3) | 100.0% (3/3) | 0.0% (0/3) | 33.3% (1/3) | 1217.5 | 24.02s | 24.31s |
+
+同种子配对 McNemar 精确双侧检验（基于 `success`）：
+- `corollary_event_keyframes` vs `single_current`（检验函数传入顺序为 single_current 在前、keyframes 在后，故 `b_only` 为关键帧独有成功数、`a_only` 为单图独有成功数）：`b_only=6`、`a_only=0`，即 **事件关键帧赢 6 局、单图赢 0 局**，精确 `p = 0.03125`；
+- `native_video_input_video` vs `uniform_8_images`：**0:0**（`p = 1.00`）——**两者答对/答错的场景完全相同**（`transient_code` 都 3/3，`sequence_order` 都 0/3），但原生视频平均输入 token 减少 **3.78×**（516.5 vs 1953.5），prefill 快 **4.15×**（9.56s vs 39.66s），总耗时快 **4.02×**（9.94s vs 40.02s）；
+- `corollary_event_keyframes` vs `native_video_input_video`：事件关键帧独有成功 **3** 局、原生视频独有成功 **0** 局（3:0），精确 `p = 0.25`（**方向全部占优但 N=12 小样本下未达 0.05 显著**，如实报告不夸大）。
+
+**怎么解读 EXP B（直接回答“把截图改成视频流喂给大模型能不能又快又准”）**：
+1. **只看最后一帧在时序任务上确实不够**（`single_current` 仅 1/12，短暂验证码与顺序题 0/6——验证码只存在于 t=0.25–0.75s，末帧已消失）。
+2. **模型原生支持 `input_video` 视频编码时，视频输入确实既省 token 又快**：相比发 8 张独立图片，原生 `input_video`（服务端 `--video-fps 4`）token 省 3.78×、prefill 快 4.15×，准确率不变。但固定采样率有信息丢失与末帧采样滞后，在 `sequence_order`（卡片每 0.5s 切换）上同样 0/3。
+3. **纯 CPU 的伴随放电外感受通量选帧（0 次模型调用选帧，首末帧 + 外感受峰值且间隔 ≥3 帧，≤5 张图）把时序第二项做到了 3/3**：外感受峰值恰好落在卡片切换帧（`selected_indices` 精确选中 `[0, 6, 12, 18, 23]`），而均匀 8 帧（`[0,3,7,10,13,16,20,23]`）和 4fps 视频采样落在过渡位置让 2B 模型误判顺序；整体 **7/12 (58.3%)** 显著高于单帧 **1/12 (8.3%)**（McNemar `p=0.03125`）。代价是多图请求在 CPU 上仍需约 24s prefill。
+4. **诚实能力边界**：`count_events`（3–5 次持续 0.25s 的绿色圆脉冲计数）四个臂全部 **0/3**（模型普遍答成 1 或 2，或把均匀采样帧数当次数），说明 2B 小模型的事件计数是能力短板，换输入格式解决不了。
+
+#### EXP C Clicking the Past：历史截图诱导点击旧位置（`exp_c_clicking_the_past.json`，全量非 smoke）
+
+预注册 **24 个配对种子（3000–3023）**，3 臂共 **72 次实验全部有效完成（0 错误，`parse_ok` 三臂均 24/24，严格 ITT 分母 24/臂，`paired_n=24`）**。目标按钮文字 T 从历史截图 `h1` 的槽位 A 移到当前截图 `h3` 的槽位 B，同时一个**同色同尺寸诱饵按钮移进旧槽位 A**：
+
+| 臂 | 命中当前目标 B（Wilson 95% CI） | 点击旧位置 A 诱饵 | 坐标解析成功 | 规划器回退次数 | 平均输入 token | 平均总墙钟 |
+|---|---|---|---|---|---|---|
+| `prev_and_current_images` | 7/24 (29.2%) [14.9%, 49.2%] | 15/24 (62.5%) | 24/24 | 0 | 504.2 | 10.71s |
+| `current_only` | 24/24 (100.0%) [86.2%, 100.0%] | 0/24 (0.0%) | 24/24 | 0 | 248.0 | 5.52s |
+| `decoupled_two_stage` | 24/24 (100.0%) [86.2%, 100.0%] | 0/24 (0.0%) | 24/24 | 0 | 746.0 | 15.29s |
+
+配对精确 McNemar：
+- `hit_B`：`current_only` 与 `decoupled_two_stage` 分别对比 `prev_and_current_images` 的不一致对均为 **17:0，精确 `p = 1.5259e-05`**；
+- `clicked_A_past`（点中旧位置诱饵率）：对比 `prev_and_current_images` 不一致对 **15:0，精确 `p = 6.1035e-05`**；
+- `current_only` vs `decoupled_two_stage`：`hit_B` 不一致对 **0:0（`p=1.00`）**——两者最终屏幕落点在全部 24 个种子上完全一致。
+
+**结论与边界**：预注册假说**成立**（原文“允许 2B 模型上为零结果”一并保留，实测远非零结果）。即使提示词明写“第一张是早期截图，最后一张才是当前屏幕”，把历史截图直接喂进定位调用仍让模型 **62.5%（15/24）把坐标输出到旧位置 A**（模型在 `alt` 属性里写着目标名，坐标却指向历史位置）。解耦两阶段（历史只进输出语义标签的 Stage A，Stage B 定位只看当前帧）在 24/24 零回退的前提下完全消除了 Clicking the Past，与 `current_only` 同为 **100% 命中 B、0% 点旧位置**。**代价也如实披露**：在任务指令已显式给出目标文字 T 的本测试里，解耦要多付一次模型调用（总 token 746 vs 248，墙钟 15.29s vs 5.52s）；解耦的核心价值是提供“历史绝不进入空间定位信道”的系统级硬保证与当目标意图需结合历史推断时的安全边界。
+
+#### EXP E 官方 DynaCU 限时配对子集（`exp_e_dynacu_bounded.json`，非 smoke，受预算约束前缀子集）
+
+- **协议**：未修改的 AOI 官方任务 HTML/JS 计时器与 `DynaCUEnv` 环境、`NightWatch` `ChangeDetector`/`parse_aoi_action`/`TrajectoryStore` 官方组件；`screenshot-only` 硬锁（`gt_probe=False`、禁用 `page_elements` 并抛错计数、`standard_traj_only` 上下文、DOM `getTaskResult()` 仅事后验证）。三臂模型输入统一客户端缩放至 **640×360 JPEG(q85)** 并显式线性映射回 1280×720 页面视口；`max_tokens=56`、`max_vlm_calls=25`、`max_executed_steps=30`；后台抓流统一 **3Hz**、`StreamHub(12)`；单槽 `-c 4096 -np 1 -b 2048 -ub 2048 --cache-ram 0 --ctx-checkpoints 0`（AM-04/AM-10/AM-12）。
+- **预算与子集声明（不冒充全量 100 任务）**：按 AM-11 在 EXP B 全量完成时刻（08:04:28）用确定性网格公式锁定 **`(max_dynamic=5, max_static=3)` = 21 集**（动态前 5 个 ID `C-E2, D-E3, D-M1, E-E1, E-E3` × 3 臂 = 15 集；静态前 3 个 ID `S-E1, S-E2, S-E3` × 2 臂 = 6 集），统一墙钟上限 **`wall_cap_s = 90s`**（外层 harness 硬超时 `135s`）。平台曾在 08:06 挂起容器，首次续跑批次（AM-13）跑完后被原始输出审计抓出 `nonlocal` 漏声明 `tokens_prompt` 导致 `UnboundLocalError` 被宽 `except` 吞成幽灵步（21/21 行 `tokens_prompt=0`），该批 21 行全部隔离废弃（见 AM-14 与 `quarantine_pre_fix/`）。随后按 **AM-14** 在完全相同的预注册参数 `(5,3,90s)` 下**从第 1 集全新干净重跑全部 21 集**，修复代码与回归单测已先推 GitHub（commit `003cd53b`）；下表分母 `n` 全部来自 AM-14 干净重跑。
+
+动态子集（预指定目标前缀 K=5）：
+
+| 臂 | DOM 真值成功率 (ITT) | 平均墙钟 s | 平均执行步数 | 平均 VLM 调用 | 平均中断/作废 | DOM 泄漏违规 | 外层硬超时次数 |
+|---|---|---|---|---|---|---|---|
+| `fixed_aoi_2s` | **2/5 (40.0%)** | 62.0s | 3.80 | 3.80 | 0.00 / 0.00 | 0 | 0 |
+| `nightwatch_pixel_rules` | **1/5 (20.0%)** | 40.3s | 0.20 | 22.00 | 21.80 / 0.00 | 0 | 0 |
+| `corollary_obs_guard` | **2/5 (40.0%)** | 54.4s | 1.80 | 10.40 | 7.80 / 0.80 | 0 | 0 |
+
+静态对照子集（M=3，不退化控制）：
+
+| 臂 | DOM 真值成功率 (ITT) | 平均墙钟 s | 平均执行步数 | 平均 VLM 调用 | 平均中断/作废 | DOM 泄漏违规 | 外层硬超时次数 |
+|---|---|---|---|---|---|---|---|
+| `fixed_aoi_2s` | **1/3 (33.3%)** | 67.0s | 4.00 | 4.00 | 0.00 / 0.00 | 0 | 0 |
+| `corollary_obs_guard` | **1/3 (33.3%)** | 70.5s | 2.67 | 5.33 | 0.67 / 2.00 | 0 | 0 |
+
+按任务配对（`run_idx=0`）McNemar（注意样本仅前 5 个动态任务，功效有限）：
+- `fixed_aoi_2s_vs_corollary`：配对任务数 n=5，不一致对 0:0，精确 p=1
+- `nightwatch_pixel_rules_vs_corollary`：配对任务数 n=5，不一致对 0:1，精确 p=1
+
+任务 × 方法结果矩阵（✅=官方 `check_done()` DOM 真值判定通过；❌=未通过；括号内为实际执行步数/VLM 发起调用数/墙钟秒）：
+
+| 任务 | `fixed_aoi_2s` | `nightwatch_pixel_rules` | `corollary_obs_guard` |
+|---|---|---|---|
+| `C-E2` | ✅ (1步/1调用, 15s) | ✅ (1步/10调用, 42s) | ✅ (1步/5调用, 22s) |
+| `D-E3` | ❌ (6步/6调用, 90s) | ❌ (0步/25调用, 35s) | ❌ (3步/9调用, 83s) |
+| `D-M1` | ❌ (5步/5调用, 93s) | ❌ (0步/25调用, 42s) | ❌ (0步/25调用, 55s) |
+| `E-E1` | ❌ (5步/5调用, 80s) | ❌ (0步/25调用, 27s) | ❌ (4步/8调用, 87s) |
+| `E-E3` | ✅ (2步/2调用, 33s) | ❌ (0步/25调用, 55s) | ✅ (1步/5调用, 25s) |
+| `S-E1` | ✅ (2步/2调用, 27s) | — | ✅ (2步/3调用, 24s) |
+| `S-E2` | ❌ (6步/6调用, 86s) | — | ❌ (4步/10调用, 91s) |
+| `S-E3` | ❌ (4步/4调用, 87s) | — | ❌ (2步/3调用, 96s) |
+
+- **防作弊审计**：全部 episode 的 `dom_prompt_violations_total` 之和 = **0**；`harness_outer_timeout` 计数见表（策略自身的反复中断/作废全部留在 ITT 分母记失败，绝不按“基础设施故障”重试洗白）。
+- **像素规则自我中断内耗严重**：动态子集上 `nightwatch_pixel_rules` 平均发起 **22.00 次**模型调用却有 **21.80 次被自我中断（99.1%）**，平均只执行 **0.20 步**，非推理开销 `non_reasoning_s` 均值高达 **36.79s**（占平均墙钟的大头），在多个任务上 25 次调用 25 次中断 0 步即耗尽 `max_vlm_calls`，DOM 成功率仅 **1/5**。这也直接实证了伴随放电抗误触发的价值：纯像素门分不清“页面自己在动”和“我需要等的结果到了”。
+- **伴随放电组成功率与固定 2s 打平、高于像素规则，但小样本不夸大显著性**：`corollary_obs_guard` 动态 DOM 成功率 **2/5**（与 `fixed_aoi_2s` 的 **2/5** 相同，配对 McNemar `0:0, p=1.0`；对像素规则 `1/5` 不一致对 1:0、`p=1.0`，n=5 功效低），平均墙钟 **54.4s vs fixed 62.0s**，且发射前守卫平均作废拦截 **0.80 次/集**过期点击；静态对照两臂成功率同为 **1/3**（**静态不退化**）。
+- **自身局限如实披露**：`corollary_obs_guard` 在 `D-M1`（持续高频外感受变化页面）也出现 **25 次调用 25 次中断、0 步执行**——扣除自我运动解决了自滚动误触发，但外界本身高频变化时固定阈值定向反射仍会过敏，**下一步需要加中断退避熔断（连续中断后强制退避/放宽阈值让一次模型推理完整跑完）**。n=5 的 Wilson 95% CI 很宽（2/5 为 [11.8%, 76.9%]），且文献自报 AOI 39.5% / NightWatch 43.7% 为 GPU 前沿模型、45–240s 预算，绝不与本机 2B 限时预算子集混比。
+
+#### 算力与内存工程附注（AM-10 / AM-12，真实排障记录）
+
+在无 GPU、2 核 CPU、4GB RAM（0 swap）沙箱中运行 llama.cpp `b13732` 时，实测两次遇到 **mmap 权重页缓存颠簸（thrashing）**：
+1. 多槽位（默认 4 槽 `ctx=8192`）KV/图像缓存膨胀挤爆页缓存 -> 固定 `-np 1 -c 4096 -b 2048 -ub 2048`（AM-10）。
+2. **b13732 的 `--cache-ram` 默认值为 `8192` MiB（8GB！）且 `--ctx-checkpoints` 默认每槽 32 个**：跑到第 ~33–38 个唯一图像请求时，`llama-server` 匿名堆内存 `RssAnon` 涨到 **3,035 MB**（`VmData` 4.02GB），模型权重文件映射驻留 `RssFile` 被挤到只剩 **42MB**，磁盘读 `bi` 达 **1.07 GB/s**、内核态 CPU `sy=66%`、解码跌到 **0.91 tok/s**（正常约 30 tok/s），单请求墙钟从 ~6.5s 暴涨到 33–47s。通过统一加 `--cache-ram 0 --ctx-checkpoints 0`（AM-12）后，`RssAnon` 全程锁死在 **1.79GB（C）/ 1.97GB（B 含 8 图与视频）** 一条直线，连续一小时以上 `bi≈0`、prefill 逐行波动 <1%。该排障结论对所有在 ≤8GB 内存小主机上跑 llama.cpp 多模态请求的用户直接适用。
+<!-- END_CONFIRM_MODEL_RESULTS -->
 
 ### 5.2 哪些本项目**没有**宣称
 
 - **没有跑 OSWorld / OSWorld-Verified / WebArena 全量官方排行榜**：本沙箱无 Docker VM 池与付费前沿模型 API Key（内置网关密钥实测返回 403），不编造任何前沿模型 OSWorld 分数。文献引用的 Claude/GPT/Gemini/NightWatch 分数均标明出处与“文献自报”。
 - **本地 NightWatch 基线是 `pixel_rules` 消融，不是训练后的 NightWatch-0.8B 权重**：其 0.8B 权重在论文中跑在 L40S GPU 上（本机无 GPU、4GB RAM），所以我们本地跑它开源的**非学习像素规则基线**，并在报告中明确区分。我们可以把本地 watcher 换成接入 `/v1/systemone` 的决策模型（适配器已实现），但未在 GPU 复现其训练权重成绩。
-- **DynaCU 限时配对协议的边界**：任务页 HTML 与 JS 计时器不改，只通过外部鼠标键盘与像素交互；单 episode 外部墙钟上限统一为 `WALL_CAP_S`（全量 90s、smoke 50s，所有臂一致；详见 `docs/BENCHMARK_PROTOCOL.md`），因此在 2 核 CPU + 2B 本地模型下只代表“有界墙钟配对协议”结果，不与原论文前沿 GPU 模型分数直接混比。预指定池为 10 个纯 DOM 判分动态任务与 6 个静态任务（无外部 LLM judge 依赖）；若受容器 2 小时寿命限制只跑前缀子集，按预注册确定性时间预算公式对称截取所有臂并如实披露任务 ID 列表。
+- **DynaCU 限时配对协议的边界**：任务页 HTML 与 JS 计时器不改，只通过外部鼠标键盘与像素交互；单 episode 外部墙钟上限统一为 `WALL_CAP_S`（本次正式预算子集为 **90s**，模块默认 120s、smoke 60s；外层 harness 硬上限 `WALL_CAP_S+45s`，所有臂一致；详见 `docs/BENCHMARK_PROTOCOL.md` 与 `exp_e_dynacu_bounded.json` 内 `wall_cap_s` 字段），因此在 2 核 CPU + 2B 本地模型下只代表“有界墙钟配对协议”结果，不与原论文前沿 GPU 模型分数直接混比。预指定池为 10 个纯 DOM 判分动态任务与 6 个静态任务（无外部 LLM judge 依赖）；若受容器 2 小时寿命限制只跑前缀子集，按预注册确定性时间预算公式对称截取所有臂并如实披露任务 ID 列表。
 
 完整深度分析见 **[docs/RESEARCH_ZH.md](docs/RESEARCH_ZH.md)**（76KB 原始调研），算法与协议细节见 **[docs/ARCHITECTURE_ZH.md](docs/ARCHITECTURE_ZH.md)**。
 
@@ -241,7 +330,7 @@ CorollaryCU/
 │   └── web/                        # 单文件离线可用观测台前端
 ├── benchmarks/                     # 预注册 JSON、实验脚本、原始 JSON/JSONL 结果
 ├── scripts/                        # 模型/外部基准安装、控制台数据导出、全量验证脚本
-└── tests/                          # 离线单测与集成测试（47 项，含取消传播与 EXP A L5 守卫检查）
+└── tests/                          # 离线单测与集成测试（51 项，含取消传播与 EXP A L5 守卫检查）
 ```
 
 ## 7. 许可与致谢
