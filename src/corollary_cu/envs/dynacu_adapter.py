@@ -221,3 +221,4 @@ def scale_aoi_action(action: str, sx: float, sy: float) -> str:
         rest = a[m2.end():]
         return f'type_text_at({x:.1f}, {y:.1f}, {rest}'
     return a
+
