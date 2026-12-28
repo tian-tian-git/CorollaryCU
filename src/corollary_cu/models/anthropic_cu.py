@@ -208,7 +208,7 @@ class AnthropicComputerCodec:
         beta_header: Optional[str] = None
         if pruned and thinking_enabled:
             # Official drop_block configuration requires adaptive thinking
-            extra_body["thinking"] = {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}} 
+            extra_body["thinking"] = {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
             beta_header = "thinking-binding-controls-2026-08-01"
         elif pruned and first_pruned_idx is not None:
             # Official fallback when thinking disabled or drop_block unsupported:

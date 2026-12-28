@@ -165,7 +165,7 @@ def collect_benchmarks() -> dict:
     res_dir = ROOT / "benchmarks" / "results"
     out = {}
     for p in sorted(res_dir.glob("*.json")):
-        if "smoke" in p.name:
+        if "smoke" in p.name or p.stem not in ('exp_a_capture', 'exp_b_video_vs_frames', 'exp_c_clicking_the_past', 'exp_d1_fast_vlm', 'exp_d1_local_instant', 'exp_d2_settle_clean', 'exp_d2_settle_ambient', 'exp_d3_firetime_constant', 'exp_d3_firetime_sinusoidal', 'exp_e_dynacu_bounded'):
             continue
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
