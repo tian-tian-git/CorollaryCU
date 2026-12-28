@@ -140,3 +140,13 @@
 | AAPT（arXiv:2607.28399） | 预编译预案图在 600ms 窗口任务成功率从 ~0.50 提升至 ~0.79 | 模拟反应窗口环境，未含 fire-time 坐标绑定 |
 
 任何展示文献数字的表格都必须带“文献自报 / literature-reported”标识与本机实测列物理分开。
+<!-- BEGIN_AM12_AM13_PROTOCOL_NOTES -->
+
+---
+
+## 6. AM-12 / AM-13 / AM-14 实际执行与审计补充（与结果文件哈希钉死）
+
+- **AM-12（所有正式 B/C/E 与冒烟后续重跑统一执行）**：`llama-server` `extra_args` 末尾统一追加 `--cache-ram 0 --ctx-checkpoints 0`，与 `-c 4096 -np 1 -b 2048 -ub 2048 --reasoning-budget 0`（B/C 另加 `--video-fps 4`）共同生效。禁用外部 RAM 提示状态缓存和上下文检查点（`b13732` 默认 `--cache-ram 8192` MiB 会在 4GB 机器上累积约 3GB 匿名内存并挤出 GGUF mmap 页），槽内 `-c 4096` KV 容量与权重/prompt/采样参数不变。正式 EXP C 在 AM-12 下从零重跑全部 72 行（预 AM-12 的 38 行整批隔离于 `results/quarantine_pre_fix/`）。
+- **AM-13（EXP E 预算子集跨容器挂起恢复）**：AM-11 网格在 EXP B 完成时（08:04:28）选定 `(K=5, M=3)` = 21 集、`--wall-cap-s 90`。平台于 ~08:06 挂起容器，14:45 新容器恢复；先通过 SHA256 重新校验 GGUF 与 pytest（51 项全绿），再严格沿用相同 `--max-dynamic 5 --max-static 3 --wall-cap-s 90` 与 AM-12 服务参数断点续跑（已完成且满足非基础设施过滤器的行由 `done` 集合跳过，绝不重跑洗白），最终完成分母以 `exp_e_dynacu_bounded.json` 与原始 JSONL 为准。预注册原始字段与全部 17 个修订条目（含编号 AM-01 至 AM-14） 原文保存在 `benchmarks/preregistration.json`，当前文件 SHA256 记录在 `benchmarks/prereg_sha256.txt` 的 `current=` 行。
+- **AM-14（EXP E `nonlocal` 作用域 bug 整批作废重跑）**：`run_model_monitored` 的 `nonlocal` 漏写 `tokens_prompt, tokens_comp, tokens_cached`，导致每次模型调用完成后在累加 token 时抛 `UnboundLocalError` 并被下方 `except Exception` 捕获为 `res=None`，外层错误地将 `executed_steps += 1`（`outcome=model_error_or_timeout`）。AM-13 的 21 集虽进程 `rc=0` 退出，但审计 `raw_model_texts` 发现 17/21 行含 `UnboundLocalError`、21/21 行 `tokens_prompt==0`、累计 100 条假步。全部 21 行与汇总 JSON 整批隔离入 `benchmarks/results/quarantine_pre_fix/`（附污染审计清单），新增 AST 回归单测 `tests/test_exp_e_nonlocal.py`（测试总数 **51**），并在 AM-14 先推 GitHub 后在同一 `(K=5, M=3, wall_cap_s=90)` 下从第 1 集重跑全部 21 集。**教训：进程退出码 0 不等于实验有效，必须审计 `raw_model_texts` 与 token usage！**
+<!-- END_AM12_AM13_PROTOCOL_NOTES -->
