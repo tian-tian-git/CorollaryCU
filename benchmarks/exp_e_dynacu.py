@@ -269,7 +269,7 @@ async def run_episode(srv: LlamaCppServer, adapter: DynaCUBrowserAdapter, api: A
 
     async def run_model_monitored(context_text: str, cur_frame: Frame) -> tuple[Optional[Any], bool]:
         """Run model call with policy-specific watcher; return (parsed_out, interrupted)."""
-        nonlocal vlm_calls, model_busy_ms, discarded_model_ms, interrupted_calls
+        nonlocal vlm_calls, model_busy_ms, discarded_model_ms, interrupted_calls, tokens_prompt, tokens_comp, tokens_cached
         vlm_calls += 1
         # Uniform 640x360 model image resolution across ALL arms (fair CPU prefill, explicit coordinate scale mapping)
         pil_model = cur_frame.to_pil().resize((MODEL_IMAGE_W, MODEL_IMAGE_H), Image.BILINEAR)
