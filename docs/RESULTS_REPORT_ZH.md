@@ -1,7 +1,7 @@
 # CorollaryCU：AI 如何解决 Computer Use 的截图与视频流速度瓶颈——深度调研、原型实现与预注册实验报告
 
 > **报告日期**：2026-12-28（文献与官方 API 版本核查冻结日 **2026-12-27**）  
-> **作者**：田哲闻（独立研究）  
+> **作者**：tian-tian-git（独立研究）  
 > **GitHub 开源仓库**：[github.com/tian-tian-git/CorollaryCU](https://github.com/tian-tian-git/CorollaryCU)（Apache-2.0）  
 > **本地模型实测**：Qwen3-VL-2B-Instruct Q4_K_M（+ Q8_0 视觉投影）跑在 llama.cpp `b13732`（commit `c75707e2f`）2 核 CPU、4GB RAM 无 GPU 环境，`temperature=0`  
 > **预注册 SHA256**：原始冻结 `3d8015be…08e84a`（一字未改），当前含全部 17 个修订条目（含 AM-01 至 AM-14 编号修订） `current=53f770b5a886be31…`  
