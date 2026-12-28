@@ -103,7 +103,7 @@ pip install -e ".[all]"                 # 核心 + 桌面/浏览器/OCR/服务�
 python -m playwright install chromium
 
 corollary-cu doctor                     # 检查 ffmpeg/tesseract/Chromium/OCR 语言包等能力
-PYTHONPATH=src python -m pytest tests -q  # 运行离线测试套件（50 项）
+PYTHONPATH=src python -m pytest tests -q  # 运行离线测试套件（51 项）
 ```
 
 > Linux 若系统没有中文 `chi_sim.traineddata`，运行 `python scripts/setup_local_models.py`（会自动把语言包下载到 `~/.cache/corollary_cu/tessdata`，必要时设置 `export TESSDATA_PREFIX=~/.cache/corollary_cu/tessdata`）。
@@ -215,7 +215,7 @@ N=160/臂（seeds 2000–2159），加载时长 Uniform(420,1100)ms 且中间设
 本地模型 `Qwen3-VL-2B-Instruct Q4_K_M`（llama.cpp `b13732`，`temperature=0`，`max_tokens=64`），预指定 **12 个动态场景**（4 类任务 × 各 3 个种子，seeds 2000–2011，每个场景 2.0s @12fps 共 24 帧 640×360）。**48/48 次模型调用全部完成、0 错误（`min_prompt_tokens=273`），严格 ITT 分母 12/臂**：
 
 | 输入臂 | 总体成功率 [Wilson 95% CI] | 短暂验证码 | 顺序第2项 | 事件计数 | 末段方向 | 平均输入 token | 平均 prefill | 平均总耗时 |
-|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|
 | `single_current` | **8.3% (1/12)** [1.5%, 35.4%] | 0.0% (0/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 284.8 | 4.91s | 5.15s |
 | `uniform_8_images` | **33.3% (4/12)** [13.8%, 60.9%] | 100.0% (3/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 1953.5 | 39.66s | 40.02s |
 | `native_video_input_video` | **33.3% (4/12)** [13.8%, 60.9%] | 100.0% (3/3) | 0.0% (0/3) | 0.0% (0/3) | 33.3% (1/3) | 516.5 | 9.56s | 9.94s |
@@ -287,6 +287,7 @@ N=160/臂（seeds 2000–2159），加载时长 Uniform(420,1100)ms 且中间设
 | `S-E3` | ❌ (4步/4调用, 87s) | — | ❌ (2步/3调用, 96s) |
 
 - **防作弊审计**：全部 episode 的 `dom_prompt_violations_total` 之和 = **0**；`harness_outer_timeout` 计数见表（策略自身的反复中断/作废全部留在 ITT 分母记失败，绝不按“基础设施故障”重试洗白）。
+- **坐标空间先验与选择器超时（原始 `step_logs` 归因）**：在 AOI 自然语言 `click(x,y)` 提示下，2B 模型受预训练“1280×720 屏幕中心”先验影响，多次反复输出 `click(640, 360)`（映射 ×2 后落在 1280×720 右下角边缘 `exec_ok=false`），或在失败动作错误反馈下逐轮翻倍坐标（`D-E3` 出现 `click(4000,1600)`）；`S-E3` 的 `select(#shipping-method, ...)` 未命中触发 30s Playwright 超时也抬高了 `non_reasoning_s`（38.6s–61.3s）。对比 EXP C 使用官方 `<points>` 0–1000 归一化格式时 24/24 全对，说明**动作/坐标输出协议格式本身对 2B 模型 grounding 准确度有决定性影响**。
 - **像素规则自我中断内耗严重**：动态子集上 `nightwatch_pixel_rules` 平均发起 **22.00 次**模型调用却有 **21.80 次被自我中断（99.1%）**，平均只执行 **0.20 步**，非推理开销 `non_reasoning_s` 均值高达 **36.79s**（占平均墙钟的大头），在多个任务上 25 次调用 25 次中断 0 步即耗尽 `max_vlm_calls`，DOM 成功率仅 **1/5**。这也直接实证了伴随放电抗误触发的价值：纯像素门分不清“页面自己在动”和“我需要等的结果到了”。
 - **伴随放电组成功率与固定 2s 打平、高于像素规则，但小样本不夸大显著性**：`corollary_obs_guard` 动态 DOM 成功率 **2/5**（与 `fixed_aoi_2s` 的 **2/5** 相同，配对 McNemar `0:0, p=1.0`；对像素规则 `1/5` 不一致对 1:0、`p=1.0`，n=5 功效低），平均墙钟 **54.4s vs fixed 62.0s**，且发射前守卫平均作废拦截 **0.80 次/集**过期点击；静态对照两臂成功率同为 **1/3**（**静态不退化**）。
 - **自身局限如实披露**：`corollary_obs_guard` 在 `D-M1`（持续高频外感受变化页面）也出现 **25 次调用 25 次中断、0 步执行**——扣除自我运动解决了自滚动误触发，但外界本身高频变化时固定阈值定向反射仍会过敏，**下一步需要加中断退避熔断（连续中断后强制退避/放宽阈值让一次模型推理完整跑完）**。n=5 的 Wilson 95% CI 很宽（2/5 为 [11.8%, 76.9%]），且文献自报 AOI 39.5% / NightWatch 43.7% 为 GPU 前沿模型、45–240s 预算，绝不与本机 2B 限时预算子集混比。
