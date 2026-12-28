@@ -345,7 +345,7 @@ CorollaryCU/
 ```bibtex
 @software{tian2026corollarycu,
   title  = {CorollaryCU: A Biomimetic Multi-Clock Runtime for Computer Use},
-  author = {Zhewen Tian},
+  author = {tian-tian-git},
   year   = {2026},
   url    = {https://github.com/tian-tian-git/CorollaryCU}
 }
